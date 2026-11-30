@@ -9,6 +9,11 @@ author: RevenueDot team
 
 Posts from the team building RevenueDot, an open-source (AGPL-3.0) backend for in-app purchases and subscriptions that works with the RevenueCat SDK, free to start on [RevenueDot Cloud](https://app.revenuedot.app/signup). Newest first.
 
+## 2026-11-30
+- [How to link in-app purchases to your user accounts](link-in-app-purchases-to-user-accounts.md): choosing one stable user ID, `logIn` after sign-in, Apple's `appAccountToken` and the Set App Account Token endpoint for offer codes, Google's `obfuscatedAccountId` with a hash, restore rules when two accounts claim one purchase, and how RevenueDot uses the token.
+- [App Store and Google Play fees in 2026: 15%, 30% and the new tiers](app-store-google-play-fees-2026.md): Apple's one-year rule and Small Business Program, Google's 10% plus 5% billing fee in the US, UK and EEA, worked examples for a $9.99 subscription, and where a subscription platform's fee sits.
+- [In-App Purchase key vs App Store Connect API key vs shared secret](apple-in-app-purchase-key-vs-app-store-connect-api-key.md): what each Apple credential does, which one checks purchases, how to create it, the JWT rules, the deprecated `verifyReceipt` secret, and the mistakes that break validation.
+
 ## 2026-11-23
 - [Google Play refunds after 3 days: how to acknowledge purchases](google-play-acknowledge-purchases.md): which purchases need acknowledgement (new subscriptions, plan changes, resubscribes, prepaid plans, non-consumables), why pending purchases start the clock later, Node.js server code, `completePurchase` in Flutter, and how to find purchases you missed.
 - [How to build a paywall in Flutter that passes App Review](flutter-paywall.md): what Apple and Google require on the screen, a custom widget with store prices and a full trial sentence, a remote paywall with `PaywallView` and `presentPaywallIfNeeded`, how to choose, and how to test.

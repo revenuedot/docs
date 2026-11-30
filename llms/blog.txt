@@ -15,6 +15,11 @@ Description: Posts from the RevenueDot team about building RevenueDot Cloud, an 
 
 Posts from the team building RevenueDot, an open-source (AGPL-3.0) backend for in-app purchases and subscriptions that works with the RevenueCat SDK, free to start on [RevenueDot Cloud](https://app.revenuedot.app/signup). Newest first.
 
+## 2026-11-30
+- [How to link in-app purchases to your user accounts](https://raw.githubusercontent.com/revenuedot/docs/main/blog/link-in-app-purchases-to-user-accounts.md): choosing one stable user ID, `logIn` after sign-in, Apple's `appAccountToken` and the Set App Account Token endpoint for offer codes, Google's `obfuscatedAccountId` with a hash, restore rules when two accounts claim one purchase, and how RevenueDot uses the token.
+- [App Store and Google Play fees in 2026: 15%, 30% and the new tiers](https://raw.githubusercontent.com/revenuedot/docs/main/blog/app-store-google-play-fees-2026.md): Apple's one-year rule and Small Business Program, Google's 10% plus 5% billing fee in the US, UK and EEA, worked examples for a $9.99 subscription, and where a subscription platform's fee sits.
+- [In-App Purchase key vs App Store Connect API key vs shared secret](https://raw.githubusercontent.com/revenuedot/docs/main/blog/apple-in-app-purchase-key-vs-app-store-connect-api-key.md): what each Apple credential does, which one checks purchases, how to create it, the JWT rules, the deprecated `verifyReceipt` secret, and the mistakes that break validation.
+
 ## 2026-11-23
 - [Google Play refunds after 3 days: how to acknowledge purchases](https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-acknowledge-purchases.md): which purchases need acknowledgement (new subscriptions, plan changes, resubscribes, prepaid plans, non-consumables), why pending purchases start the clock later, Node.js server code, `completePurchase` in Flutter, and how to find purchases you missed.
 - [How to build a paywall in Flutter that passes App Review](https://raw.githubusercontent.com/revenuedot/docs/main/blog/flutter-paywall.md): what Apple and Google require on the screen, a custom widget with store prices and a full trial sentence, a remote paywall with `PaywallView` and `presentPaywallIfNeeded`, how to choose, and how to test.
@@ -314,6 +319,140 @@ Access to the Google Play Android Developer API in Google Cloud, plus Play Conso
 ### Can I use the same RevenueDot offering on iOS and Android?
 
 Yes. A package holds one product per app, so one offering can hold your App Store product and your Google Play product.
+
+**About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
+
+---
+
+# App Store and Google Play fees in 2026: 15%, 30% and the new tiers
+
+Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/app-store-google-play-fees-2026.md
+Description: What Apple and Google take from in-app purchases and subscriptions in 2026: the 30% and 15% rates, the Small Business Program, Google's new US, UK and EEA tiers, and worked examples.
+
+Apple takes 30% of an in-app purchase or a subscription's first year, and 15% after a subscriber has paid for a full year. Apps in Apple's Small Business Program pay 15% from the first day. Google Play takes 15% of auto-renewing subscriptions. In the US, the UK and the EEA since June 30, 2026, Google splits that 15% into a 10% service fee and a 5% billing fee. Other Google Play purchases cost between 15% and 30%, depending on your earnings, your market and when the customer installed the app.
+
+This post is for teams that sell subscriptions on both stores, often with Flutter, React Native or Expo, and want to know what they will actually keep. It lists each store's rates, explains how to get the lower ones, works through examples, and shows where a subscription platform's fee sits on top. Every fact about Apple, Google and RevenueCat links its source and was checked on November 30, 2026.
+
+![Two columns comparing what Apple and Google keep from a subscription: Apple 30% in year one and 15% after, or 15% in the Small Business Program; Google 15% on subscriptions](https://github.com/revenuedot/docs/blob/main/blog/assets/app-store-google-play-fees-2026/cover.svg)
+
+## The short answer
+
+- **Apple, standard:** 30% of in-app purchases and of a subscription's first year of paid service, then 15% ([Apple](https://developer.apple.com/app-store/subscriptions/)).
+- **Apple, Small Business Program:** 15% on everything, for developers with up to $1 million in proceeds in the prior calendar year. You must apply ([Apple](https://developer.apple.com/app-store/small-business-program/)).
+- **Google Play subscriptions:** 15%. In the US, UK and EEA that is now a 10% service fee plus a 5% billing fee ([Google](https://support.google.com/googleplay/android-developer/answer/112622?hl=en)).
+- **Google Play, other purchases:** 15% on a developer's first $1 million a year in the regions with the new tiers, and up to 30% above it, depending on the install date.
+- **Neither rate is automatic at the low end.** Both stores need you to enroll before the 15% rate applies to everything.
+- **Subscription platforms charge on the gross.** RevenueCat's 1% is calculated before the store's cut, so it costs you more than 1% of what you receive.
+
+## Apple's rates
+
+Apple has two rules that decide your rate: the subscription's age and the Small Business Program.
+
+**The one-year rule.** Apple's subscriptions page says that during a subscriber's first year "you receive 70% of the subscription price at each billing cycle, minus applicable taxes", and that after one year of paid service "your net revenue increases to 85%" ([Apple](https://developer.apple.com/app-store/subscriptions/)). The details matter for your forecast:
+
+- Paid introductory offers, promotional offers and offer codes count as days of paid service. Free trials and renewal extensions do not.
+- Days of paid service are counted per subscription group. An upgrade or downgrade inside the same group does not reset them.
+- If a subscription lapses, the count stops. If it renews within 60 days, the count resumes. After 60 days, it starts again from zero.
+
+**The Small Business Program.** Apple's program "features a reduced commission rate of 15% on paid apps and Apple In-App Purchases" ([Apple](https://developer.apple.com/app-store/small-business-program/)). You qualify if you and your associated developer accounts earned no more than $1 million in proceeds in the previous calendar year, and no more than $1 million so far in the current one. New developers qualify too. Three things trip people up:
+
+1. **You must enroll.** An Account Holder applies, accepts the latest Paid Apps agreement and lists every associated account. Apple adjusts proceeds starting 15 days after the end of the fiscal month in which it approves you.
+2. **Proceeds, not sales.** The $1 million limit counts what Apple pays you, after its commission, not what customers paid.
+3. **Passing $1 million ends it for the year.** Apple says that once you pass the threshold, "the standard commission rate will apply to future sales". If you fall back under it in a later year, you can qualify again the year after.
+
+Inside the program, Apple's subscriptions page says you receive 85% at every billing cycle "regardless of whether or not the subscription has accumulated one year of paid service". So the one-year rule only matters once you leave the program.
+
+Apple's program page also mentions a further reduced commission of 10% under the EU's alternative terms. Those terms change several other fees too, so read Apple's EU pages before you plan around them. Our post on [selling iOS subscriptions on the web with Stripe](https://raw.githubusercontent.com/revenuedot/docs/main/blog/web-checkout-for-ios-apps-stripe.md) covers the US link-out rules.
+
+## Google Play's rates
+
+Google now publishes two fee tables: one for markets with its updated structure and one for the rest of the world ([Google](https://support.google.com/googleplay/android-developer/answer/112622?hl=en)).
+
+**In the US, the UK and the EEA (from June 30, 2026), and in Australia and Japan (from September 30, 2026):**
+
+| What is sold | Google's fee |
+|---|---|
+| Auto-renewing subscriptions, any install | 10% plus a 5% billing fee |
+| Other purchases, first $1 million of annual earnings | 10% plus a 5% billing fee |
+| Other purchases, standard rate, installs from the rollout date | 20% plus a 5% billing fee |
+| Other purchases, standard rate, older installs | 25% plus a 5% billing fee, or 20% for external web links |
+| Other purchases, in the Play Games Level Up or Apps Experience programs | 15% or 20% plus a 5% billing fee, by install date |
+
+Google says the billing fee applies "when a user completes a purchase of an in-app digital service or feature using Google Play Billing". So for a subscription sold through Google Play Billing, the total is still 15%, as it was before.
+
+A purchase counts as a new install when the customer's first install or first update of the app from Google Play happened on or after the rollout date for their region. A customer who installed your app in 2025 is an existing install, even if they buy today.
+
+**In every other market**, until Google rolls the new fees out there:
+
+- Subscriptions: 15%, "regardless of revenue earned by the developer each year".
+- Other purchases: 15% on the first $1 million a year for developers enrolled in the 15% service fee tier, and 30% above that.
+
+As with Apple, the 15% tier for one-time purchases needs enrollment in Play Console. Subscriptions get 15% without it.
+
+## What you keep: worked examples
+
+Take a $9.99 monthly subscription and 1,000 paying subscribers, so $9,990 charged a month. Taxes are left out, because both stores deduct them by country before the commission.
+
+| Store and case | Store fee | You receive a month |
+|---|---|---|
+| App Store, first year, standard | 30%, $2,997 | $6,993 |
+| App Store, after one year of paid service | 15%, $1,499 | $8,492 |
+| App Store, Small Business Program | 15%, $1,499 | $8,492 |
+| Google Play, subscription | 15%, $1,499 | $8,492 |
+
+A new app with no history earns 21% more per App Store subscriber in the program than outside it ($8,492 against $6,993). If you are under $1 million a year and have not enrolled, enrolling is the cheapest change you will make this year.
+
+For annual plans, the one-year rule works in your favor. A yearly subscriber who renews once has a full year of paid service, so the second payment is at 15% even outside the program. A weekly subscriber reaches the same point after 52 paid weeks. Our post on [weekly vs annual subscriptions](https://raw.githubusercontent.com/revenuedot/docs/main/blog/weekly-vs-annual-subscriptions.md) shows which plans earn more.
+
+Use the [App Store and Google Play fee calculator](https://revenuedot.app/tools/app-store-fee-calculator) to run your own price and subscriber count.
+
+## Where the subscription platform's fee sits
+
+Most subscription platforms take a share of revenue too, and they measure it before the store's cut. RevenueCat charges nothing under $2,500 of monthly tracked revenue and then 1% of all of it ([RevenueCat](https://www.revenuecat.com/pricing)). In the first example above, RevenueCat's fee is 1% of $9,990, so $99.90, while you receive $6,993 from Apple. That is 1.43% of what you keep. At a 15% store rate, it is 1.18%.
+
+The same logic applies to Adapty (1% of all revenue above $5,000 a month, per its [pricing page](https://adapty.io/pricing/)) and Qonversion (0.8% of all tracked revenue above $7,000, per its [pricing page](https://qonversion.io/pricing)). Our post on [RevenueCat pricing](https://raw.githubusercontent.com/revenuedot/docs/main/blog/revenuecat-pricing-explained.md) works through the bill from $5,000 to $1 million a month, and the [cheaper RevenueCat alternatives](https://revenuedot.app/cheaper-revenuecat-alternatives) page compares the main platforms at the same revenue.
+
+## How to get the lower rates
+
+1. **Enroll in Apple's Small Business Program** if your proceeds were under $1 million last year. Do it before launch, because the rate only starts after approval.
+2. **Enroll in Google Play's 15% service fee tier** for one-time purchases. Subscriptions are already at 15%.
+3. **Keep subscribers past their first year on iOS.** Annual plans, win-back offers and billing grace periods all protect the one-year count. Our posts on [billing grace periods](https://raw.githubusercontent.com/revenuedot/docs/main/blog/billing-grace-period-and-retry.md) and [Apple win-back offers](https://raw.githubusercontent.com/revenuedot/docs/main/blog/apple-win-back-offers.md) cover both.
+4. **Check Google's install-date rule before you price one-time products** in the US, UK or EEA, because older installs pay a higher standard rate.
+5. **Measure fees per store.** Charts that show revenue after store fees by store tell you which change is worth the most.
+
+## Do it with RevenueDot
+
+RevenueDot is an open-source backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Its Revenue chart has a **Proceeds** view that takes out the tax inside each price and then the store's commission, so you see what Apple and Google actually pay you, by store. Because Apple's rate depends on your Small Business Program dates, you enter them once in the app's settings, and proceeds use 15% for every purchase and renewal inside those dates ([App Store guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md#apple-small-business-program)). The [charts guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/charts.md) lists every chart, and the [subscription app metrics](https://raw.githubusercontent.com/revenuedot/docs/main/blog/subscription-app-metrics.md) post explains which ones to watch.
+
+RevenueDot's own fee is also measured on revenue before the store's cut, but it starts later and is lower. On RevenueDot Cloud, Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. At the $9,990 in the example, the RevenueDot fee is $0. See [pricing](https://revenuedot.app/pricing) and the [RevenueCat fee calculator](https://revenuedot.app/tools/revenuecat-fee-calculator).
+
+New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md). Its code says `import RevenueCat` because it is built from RevenueCat's MIT-licensed SDK, and it needs no RevenueCat account.
+
+**Switching from RevenueCat? Keep your SDK and change one line.** An app that ships the RevenueCat SDK points its proxy URL at RevenueDot and keeps its code, offerings and customers. See [migrating without data loss](https://raw.githubusercontent.com/revenuedot/docs/main/blog/migrating-from-revenuecat-without-data-loss.md) and the [comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat). RevenueCat is the older product, with years of production use behind its SDKs, and that maturity is worth weighing against the fee.
+
+[Start for free on RevenueDot Cloud](https://app.revenuedot.app/signup). Building and testing are free, no card needed. Add a card when you go live; Pro costs $0 until your apps make $10,000 a month.
+
+## FAQ
+
+### How much does Apple take from in-app subscriptions in 2026?
+
+30% of the price during a subscriber's first year of paid service and 15% after that. Developers in the App Store Small Business Program pay 15% from the first day ([Apple](https://developer.apple.com/app-store/subscriptions/)). Taxes are deducted on top in many countries.
+
+### How much does Google Play take from subscriptions in 2026?
+
+15%. In the US, the UK and the EEA from June 30, 2026, and in Australia and Japan from September 30, 2026, that is a 10% service fee plus a 5% billing fee. Elsewhere it is a single 15% fee ([Google](https://support.google.com/googleplay/android-developer/answer/112622?hl=en)).
+
+### Is the Small Business Program automatic?
+
+No. The Account Holder must apply in App Store Connect, accept the latest Paid Apps agreement and list any associated developer accounts. Apple adjusts proceeds starting 15 days after the end of the fiscal month in which it approves you ([Apple](https://developer.apple.com/app-store/small-business-program/)).
+
+### Do free trials count toward Apple's one year of paid service?
+
+No. Free trials and renewal extensions are excluded. Paid introductory offers, promotional offers and offer codes count ([Apple](https://developer.apple.com/app-store/subscriptions/)).
+
+### Does RevenueCat charge on revenue before or after Apple's cut?
+
+Before. RevenueCat's fee is 1% of all monthly tracked revenue once you reach $2,500 ([RevenueCat](https://www.revenuecat.com/pricing)), and tracked revenue is the amount customers paid. So the fee is 1.18% to 1.43% of what you receive, depending on the store's rate.
 
 **About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
 
@@ -830,6 +969,162 @@ RevenueCat reports rejections under guideline 5.6.3. Apple's guideline 5.6.1 tel
 ### Do toggles still work on Android or the web?
 
 Adapty says toggles remain viable on Android and the web. The App Review rule applies to iOS. Check Google Play policy yourself before you ship one, since we have not verified it.
+
+**About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
+
+---
+
+# In-App Purchase key vs App Store Connect API key vs shared secret
+
+Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/apple-in-app-purchase-key-vs-app-store-connect-api-key.md
+Description: Apple gives you three credentials for in-app purchases. Learn what each one does, which your server needs in 2026, how to create them, and the mistakes that break validation.
+
+To check App Store purchases on your server in 2026, you need the In-App Purchase key. It signs the tokens for the App Store Server API, which confirms purchases, returns transaction history and reports renewal state. The App Store Connect API key is a different credential for managing your account, such as products and prices, and it cannot call the App Store Server API. The shared secret only works with `verifyReceipt`, which Apple has deprecated, so new servers do not need it.
+
+This post is for developers who set up in-app purchases for the first time, often from a Flutter, React Native or Expo app, and for teams moving their purchase backend who are asked for "your Apple keys". It explains what each credential does, how to create the one you need, what the Issuer ID and Key ID are, and the mistakes that cause failed checks. Every fact about Apple and RevenueCat links its source and was checked on November 30, 2026.
+
+![Three cards: the In-App Purchase key for the App Store Server API, the App Store Connect API key for managing products and reports, and the shared secret for the deprecated verifyReceipt endpoint](https://github.com/revenuedot/docs/blob/main/blog/assets/apple-in-app-purchase-key-vs-app-store-connect-api-key/cover.svg)
+
+## The short answer
+
+| Credential | What it is for | Do you need it? |
+|---|---|---|
+| **In-App Purchase key** (`.p8`) | The App Store Server API: purchase checks, history, renewal state, refunds, promotional offer signatures | Yes, for any server that checks purchases |
+| **App Store Connect API key** (`.p8`) | The App Store Connect API: apps, products, prices, users, sales reports | Only to manage products or read reports from code |
+| **Shared secret** (32 hex characters) | The `verifyReceipt` endpoint for old-style receipts | No, for a new server |
+
+- **The two `.p8` keys look alike but are not interchangeable.** Apple says each key works only with its own APIs ([Apple](https://developer.apple.com/documentation/appstoreserverapi/creating-api-keys-to-authorize-api-requests)).
+- **Both keys download once.** Apple keeps no copy, so store the file in a secret manager the moment you create it.
+- **One Issuer ID covers your team.** The Key ID changes per key; the Issuer ID does not.
+
+## Credential 1: the In-App Purchase key
+
+This is the key that matters for purchases. Apple's help page says it lets Apple "authenticate and validate client-to-server or server-to-server requests related to In-App Purchases, including App Store server APIs and promotional offers for auto-renewable subscriptions" ([Apple](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/generate-keys-for-in-app-purchases)).
+
+With it, your server can:
+
+- confirm a StoreKit 2 transaction and fetch the latest state of a subscription,
+- read a customer's full [transaction history](https://raw.githubusercontent.com/revenuedot/docs/main/blog/app-store-transaction-history-nodejs.md),
+- look up a purchase by the order ID on the customer's receipt email,
+- extend a subscription's renewal date,
+- send consumption information for a [refund request](https://raw.githubusercontent.com/revenuedot/docs/main/blog/apple-refund-requests-consumption-info.md),
+- sign [promotional offers](https://raw.githubusercontent.com/revenuedot/docs/main/blog/ios-promotional-offers-signature.md).
+
+Apple's reference says this key is for "the App Store Server API, the Advanced Commerce API, and the External Purchase Server API", and that "you can't use the key for other Apple services" ([Apple](https://developer.apple.com/documentation/appstoreserverapi/creating-api-keys-to-authorize-api-requests)).
+
+### How to create it
+
+You need the Account Holder or Admin role ([Apple](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/generate-keys-for-in-app-purchases)). Then:
+
+1. In App Store Connect, open **Users and Access** and click the **Integrations** tab.
+2. In the sidebar under **Keys**, click **In-App Purchase**.
+3. Click **Generate In-App Purchase Key**, or the **+** button if you already have one.
+4. Enter a name, such as the service that will use it, and click **Generate**.
+5. Click **Download Key** and save the `.p8` file. The link disappears after the first download.
+6. Copy the **Key ID** from the list and the **Issuer ID** shown near the top of the page.
+
+You can create several In-App Purchase keys. Give each service its own key, so you can revoke one without breaking the others.
+
+### How your server uses it
+
+Your server signs a short JSON Web Token with the key for each request. Apple's rules are specific: the header uses `alg` `ES256` and your Key ID as `kid`, and the payload holds your Issuer ID as `iss`, the audience `appstoreconnect-v1` and your app's bundle ID as `bid`. Apple says tokens that expire "more than 60 minutes after the time in `iat` are not valid" ([Apple](https://developer.apple.com/documentation/appstoreserverapi/generating-json-web-tokens-for-api-requests)).
+
+You rarely write this yourself. Apple's App Store Server Library builds the token for you:
+
+```js
+// npm install @apple/app-store-server-library
+import { AppStoreServerAPIClient, Environment } from "@apple/app-store-server-library";
+
+const client = new AppStoreServerAPIClient(
+  process.env.APPLE_IAP_KEY,     // the contents of the .p8 file
+  process.env.APPLE_KEY_ID,      // 10 characters, from the In-App Purchase keys list
+  process.env.APPLE_ISSUER_ID,   // the UUID shown above the keys list
+  "com.example.app",             // your bundle ID
+  Environment.SANDBOX,           // Environment.PRODUCTION for live purchases
+);
+
+// The current state of every subscription the customer has in your app.
+const statuses = await client.getAllSubscriptionStatuses(originalTransactionId);
+```
+
+A RevenueCat page calls this key "a required configuration step" for every App Store app, and warns that with its SDK version 5 or later, which uses StoreKit 2, purchases can fail to be recorded without it ([RevenueCat](https://www.revenuecat.com/docs/service-credentials/itunesconnect-app-specific-shared-secret/in-app-purchase-key-configuration)). The same is true for any backend built on StoreKit 2.
+
+## Credential 2: the App Store Connect API key
+
+The App Store Connect API automates the work you would otherwise do on the App Store Connect website: creating apps and in-app purchases, setting prices, managing TestFlight testers and users, and downloading sales and finance reports. Apple says these keys "are unique to the App Store Connect API and you can't use them for other Apple services" ([Apple](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api)).
+
+There are two kinds:
+
+- **Team keys** can reach all apps, with access set by the role you give the key. Only an Admin can create them.
+- **Individual keys** carry the access of one user. Apple says they cannot use provisioning endpoints, Sales and Finance, or `notaryTool`.
+
+To create a team key, open **Users and Access**, click **Integrations**, select **App Store Connect API**, choose the **Team Keys** tab, click **Generate API Key**, name it and pick a role. Choose the smallest role that does the job. A key that only reads products and prices does not need Admin, which can also create and delete users.
+
+When do you need this key for in-app purchases? Only when your tools manage the catalog for you, for example a script that creates subscriptions in App Store Connect, or a backend that imports your products and prices so you do not type them twice. It cannot check a purchase.
+
+One practical note: the Issuer ID is the same for both kinds of key. RevenueCat's page says that if you cannot find the Issuer ID, you can create an App Store Connect API key to make it appear, and that "the Issuer ID is the same for both keys" ([RevenueCat](https://www.revenuecat.com/docs/service-credentials/itunesconnect-app-specific-shared-secret/in-app-purchase-key-configuration)).
+
+## Credential 3: the shared secret
+
+The shared secret is "a 32-character hexadecimal string" that you send with receipts to Apple's `verifyReceipt` endpoint. You can create one primary shared secret for all your apps, or an app-specific one per app ([Apple](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/generate-a-shared-secret-to-verify-receipts)).
+
+The same page carries Apple's warning: "The verifyReceipt endpoint is deprecated. To validate In-App Purchases on your server without using receipts, use the App Store Server API instead." So a server written today should not use the shared secret at all. Two cases still bring it up:
+
+1. **Old apps that send StoreKit 1 receipts.** The App Store Server API can still look these purchases up by transaction ID, so you can move the server side first and keep the old app version working.
+2. **A tool that asks for it.** Some backends still store it for old integrations. Giving it to them is harmless, but it does not replace the In-App Purchase key.
+
+If you rotate a shared secret, Apple warns of a transition period of up to 24 hours before the new one takes effect.
+
+## Mistakes that break purchase checks
+
+1. **Using the App Store Connect API key for the App Store Server API.** The two `.p8` files look the same. Apple rejects every call as unauthorized. Create an In-App Purchase key instead.
+2. **Mixing a Key ID from one key with the file of another.** The Key ID must belong to the `.p8` file that signs the token. When you have several keys, keep the Key ID in each file's name so the pair never separates.
+3. **The wrong bundle ID in the token.** The `bid` claim must match the app whose purchases you ask about.
+4. **Calling production for sandbox purchases.** Purchases made in TestFlight or with a sandbox account live in the sandbox environment. Try production first and fall back to sandbox when Apple says the transaction is not found, or pick by the environment in the signed transaction.
+5. **Losing the file.** Apple does not keep a copy. Revoke the key and create a new one, then update every service that used it.
+6. **Committing the key to git.** Apple says not to "store keys in a code repository" or "include keys in client-side code" ([Apple](https://developer.apple.com/documentation/appstoreserverapi/creating-api-keys-to-authorize-api-requests)). A key in an app bundle can be extracted by anyone who downloads the app.
+
+## What about Google Play?
+
+Google Play uses one credential for the same jobs: a Google Cloud service account with access to your app in Play Console. Your server uses its JSON key to call the Google Play Developer API, which checks purchases, acknowledges them and reads subscription state. Our [Google Play setup guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/google-play.md) walks through it, and the post on [acknowledging Google Play purchases](https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-acknowledge-purchases.md) shows why the server needs it.
+
+## Do it with RevenueDot
+
+RevenueDot is an open-source backend for in-app purchases and subscriptions on the App Store, Google Play and the web. It asks for Apple credentials in this order:
+
+- **The In-App Purchase key is the one that matters.** RevenueDot uses it to confirm each StoreKit 2 purchase, read a customer's full history and renewal state, and extend subscriptions. The dashboard's **Check credentials** button makes one harmless call to Apple and tells you whether the key, Key ID and Issuer ID fit together. Without the key, RevenueDot still verifies StoreKit 2 signed transactions against Apple's root certificate, but it knows only what the device sent. StoreKit 1 receipts need the key: without it RevenueDot answers with a temporary error, so the SDK keeps the purchase and sends it again after you add the key. See the [App Store guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md).
+- **The App Store Connect API key is optional.** With the App Manager role, it lets RevenueDot [import your products](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/import-products.md) from App Store Connect and create new ones there from your catalog.
+- **The shared secret is stored but not used**, because RevenueDot does not call the deprecated `verifyReceipt` endpoint. The API never returns stored keys.
+
+A real App Store sandbox purchase has run end to end against RevenueDot, on a physical iPhone.
+
+New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md). Its code says `import RevenueCat` because it is built from RevenueCat's MIT-licensed SDK, and it needs no RevenueCat account. The [SwiftUI](https://raw.githubusercontent.com/revenuedot/docs/main/blog/swiftui-subscriptions-tutorial.md), [Flutter](https://raw.githubusercontent.com/revenuedot/docs/main/blog/flutter-in-app-purchases-tutorial.md) and [React Native and Expo](https://raw.githubusercontent.com/revenuedot/docs/main/blog/react-native-expo-subscriptions-tutorial.md) tutorials set up the app side, and [server-side receipt validation](https://raw.githubusercontent.com/revenuedot/docs/main/blog/server-side-receipt-validation.md) explains what the server does with the key.
+
+**Switching from RevenueCat? Keep your SDK and change one line.** RevenueDot stores these credentials under RevenueCat's field names, so the same In-App Purchase key works in both during a side-by-side run. An app that ships the RevenueCat SDK points its proxy URL at RevenueDot and keeps its code, offerings and customers. See [migrating without data loss](https://raw.githubusercontent.com/revenuedot/docs/main/blog/migrating-from-revenuecat-without-data-loss.md), the [comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat) and the [fee calculator](https://revenuedot.app/tools/revenuecat-fee-calculator).
+
+[Start for free on RevenueDot Cloud](https://app.revenuedot.app/signup). Building and testing are free, no card needed. Add a card when you go live; Pro costs $0 until your apps make $10,000 a month. See [pricing](https://revenuedot.app/pricing).
+
+## FAQ
+
+### Which Apple key do I need to validate in-app purchases on my server?
+
+The In-App Purchase key. Create it in App Store Connect under **Users and Access**, **Integrations**, **In-App Purchase**, and use it to sign tokens for the App Store Server API ([Apple](https://developer.apple.com/documentation/appstoreserverapi/creating-api-keys-to-authorize-api-requests)). The App Store Connect API key and the shared secret cannot do this job.
+
+### Can I use my App Store Connect API key for the App Store Server API?
+
+No. Apple says App Store Connect API keys "are unique to the App Store Connect API" and cannot be used for other Apple services ([Apple](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api)). Calls signed with it get rejected.
+
+### Do I still need an app-specific shared secret in 2026?
+
+Not for a new server. The shared secret only works with `verifyReceipt`, which Apple has deprecated in favor of the App Store Server API ([Apple](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/generate-a-shared-secret-to-verify-receipts)). Keep it only if an old system still calls `verifyReceipt`.
+
+### Where do I find the Issuer ID?
+
+In App Store Connect under **Users and Access**, **Integrations**, near the top of the keys page. It is one UUID for your whole team and the same for In-App Purchase keys and App Store Connect API keys.
+
+### I lost my .p8 file. Can I download it again?
+
+No. Apple lets you download each private key once and does not keep a copy. Revoke the old key, create a new one, and update every service that used it.
 
 **About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
 
@@ -4925,6 +5220,184 @@ On the App Store, yes, when you turn on Family Sharing for the product. You cann
 ### Does a refund remove lifetime access?
 
 It should. Apple sends `REFUND` for non-consumables ([Apple](https://developer.apple.com/documentation/appstoreservernotifications/notificationtype)), and Google lists refunded one-time orders in the Voided Purchases API for 30 days ([Google](https://developers.google.com/android-publisher/voided-purchases)).
+
+**About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
+
+---
+
+# How to link in-app purchases to your user accounts
+
+Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/link-in-app-purchases-to-user-accounts.md
+Description: Link App Store and Google Play purchases to your own user IDs with logIn, Apple's appAccountToken and Google's obfuscatedAccountId, and handle purchases made outside the app.
+
+To link an in-app purchase to a user in your own database, give every signed-in user one stable, random ID, and attach that ID to each purchase in three places: your purchase SDK's `logIn` call, Apple's `appAccountToken` on iOS, and Google's `obfuscatedAccountId` on Android. Then your server can match every receipt and every store notification to the right account, even for purchases the customer makes outside your app.
+
+This post is for Flutter, React Native, Expo and native apps that have their own sign-in (often Supabase, Firebase Auth or a custom backend) and sell on the App Store and Google Play. It explains which ID to use, the code for each store, the cases that break the link, and how to repair a purchase that landed on the wrong account. Every fact about Apple, Google and RevenueCat links its source and was checked on November 30, 2026.
+
+![Three layers that carry one user ID: the purchase SDK's logIn, Apple's appAccountToken and Google's obfuscatedAccountId, all pointing at one row in your users table](https://github.com/revenuedot/docs/blob/main/blog/assets/link-in-app-purchases-to-user-accounts/cover.svg)
+
+## The short answer
+
+- **Pick one ID per user and never change it.** A random UUID from your own database is the best choice. Do not use an email address or anything a stranger could guess.
+- **Call `logIn` with that ID** right after sign-in and before you show a paywall. The purchase SDK then sends every receipt under that ID.
+- **On iOS, pass the same UUID as `appAccountToken`.** Apple returns it in the transaction, in the renewal info and in every server notification ([Apple](https://developer.apple.com/documentation/appstoreserverapi/appaccounttoken)).
+- **On Android, pass a hash of the ID as `obfuscatedAccountId`.** Google limits it to 64 characters and blocks purchases that put personal data in it ([Android Developers](https://developer.android.com/reference/com/android/billingclient/api/BillingFlowParams.Builder#setObfuscatedAccountId(java.lang.String))).
+- **Purchases outside the app need a server fix.** An offer code redeemed in the App Store has no token, so Apple's Set App Account Token endpoint adds one later ([Apple](https://developer.apple.com/documentation/appstoreserverapi/set-app-account-token)).
+- **Decide what a restore does** when a second account claims the same purchase, before your first support ticket arrives.
+
+## Why the link matters
+
+A store purchase belongs to an Apple Account or a Google account, not to your user. Apple and Google do not know that `ana@example.com` in your app is the same person who paid. If your app runs only on one phone and has no sign-in, that is fine, because the purchase and the device stay together.
+
+The problem starts when you add accounts. A subscriber signs in on an iPad and expects access. Your web app needs to know who paid. Your server gates an AI feature by plan. A customer gets a new phone and signs in with Google instead of Apple. Each of these needs a record that says "this purchase belongs to user 42", and that record must survive renewals, refunds and plan changes.
+
+There are two ways to build the record. The app can tell your server "user 42 just bought this" after each purchase, which works until the app crashes in the gap. Or the store can carry your user ID inside the purchase itself, so every notification already names the user. The robust answer is to do both.
+
+## Step 1: Choose one stable user ID
+
+The ID you choose here is used for years, so choose carefully.
+
+| Option | Good for linking? | Why |
+|---|---|---|
+| A random UUID you create at sign-up | Yes, the best choice | Stable, unguessable, and valid as Apple's `appAccountToken` |
+| Your database's numeric primary key | Works, with care | Stable, but guessable, and not valid as an `appAccountToken` |
+| The auth provider's user ID | Usually fine | Stable, but check its format before you use it as an `appAccountToken` |
+| Email address | No | People change emails, and it is personal data in every log and webhook |
+| Device or advertising ID | No | It changes with reinstalls and privacy settings |
+
+RevenueCat's guide on identifying customers gives the same advice. It says every app user ID "must be unique per user", that IDs "should not be guessable", and that "a non-guessable pseudo-random ID, like a UUID (RFC 4122 version 4), is recommended". It also says they "don't recommend using email addresses as App User IDs" and that IDs should not be longer than 100 characters ([RevenueCat](https://www.revenuecat.com/docs/customers/identifying-customers)).
+
+The UUID format matters for one more reason. Apple's `appAccountToken` must be a UUID ([Apple](https://developer.apple.com/documentation/storekit/product/purchaseoption/appaccounttoken(_:))). If your user ID already is one, you can use the same value everywhere and never keep a mapping table. If your auth provider uses another format, add a `purchase_uuid` column to your users table, fill it once at sign-up, and use that column for purchases.
+
+## Step 2: Call logIn after sign-in
+
+A purchase SDK such as RevenueCat's starts every install with an anonymous ID. When the user signs in, call `logIn` with your ID. RevenueCat's guide says the identity "will be created automatically" if it does not exist yet, and that an anonymous user who logs in to a new ID has their purchases merged into it ([RevenueCat](https://www.revenuecat.com/docs/customers/identifying-customers)).
+
+Here is the order that avoids lost purchases in a Flutter app with Supabase Auth:
+
+```dart
+// After Supabase sign-in succeeds, and before any paywall is shown.
+final user = Supabase.instance.client.auth.currentUser!;
+final result = await Purchases.logIn(user.id);   // your stable ID
+// result.customerInfo now holds purchases made before sign-in, merged in.
+
+// On sign-out, start a new anonymous customer so the next user
+// on this device does not inherit the subscription.
+await Purchases.logOut();
+```
+
+The same calls exist in React Native and Expo (`Purchases.logIn(userId)`), Swift (`Purchases.shared.logIn(userId)`) and Kotlin. Three rules keep this safe:
+
+1. **Call `logIn` before the paywall.** A purchase made while the app is still anonymous lands on the anonymous ID. It usually merges later, but not in every case.
+2. **Use the same ID on every platform.** The iOS app, the Android app and your web checkout must all send the same value for the same person.
+3. **Call `logOut` on sign-out only if your app allows several accounts on one device.** If it does not, RevenueCat's guide suggests you simply do not log the SDK out.
+
+## Step 3: Put the ID inside the Apple transaction
+
+`logIn` links purchases that go through the app. Apple's `appAccountToken` goes further, because the App Store stores it in the purchase itself. Apple's reference says the App Store "returns the same UUID" in the transaction information and in the subscription renewal information after the purchase ([Apple](https://developer.apple.com/documentation/appstoreserverapi/appaccounttoken)). That means every App Store Server Notification for that subscription, including renewals months later, already names your user.
+
+With StoreKit 2 directly:
+
+```swift
+// purchaseUUID is the UUID you stored for this user at sign-up.
+let result = try await product.purchase(options: [.appAccountToken(purchaseUUID)])
+if case .success(let verification) = result,
+   case .verified(let transaction) = verification {
+    // transaction.appAccountToken == purchaseUUID
+    await grantAccess(for: transaction)
+    await transaction.finish()
+}
+```
+
+With a purchase SDK, you usually do not call this yourself. A RevenueCat staff member explains that the `appAccountToken` field "will be empty unless you generate and use a UUID as the App User ID", and recommends "generating a UUID for each user and using that as the App User ID" ([RevenueCat Community](https://community.revenuecat.com/general-questions-7/what-functionality-do-we-lose-if-we-don-t-use-a-uuid-for-app-user-id-6441)). So the UUID choice in step 1 is what makes this work. An anonymous ID such as `$RCAnonymousID:...` is not a UUID, so purchases made before sign-in carry no token.
+
+### Purchases made outside your app
+
+Some purchases never pass through your app's purchase call. The clearest case is an offer code redeemed in the App Store app. Apple's documentation says that in that case "the original transaction doesn't include an app account token", and offers the Set App Account Token endpoint to add one ([Apple](https://developer.apple.com/documentation/appstoreserverapi/set-app-account-token)).
+
+The endpoint is `PUT /inApps/v1/transactions/{originalTransactionId}/appAccountToken`. Apple's page lists the rules that matter:
+
+- It works for every product type, including consumables and auto-renewable subscriptions.
+- It replaces any token that the transaction already has.
+- For a subscription, it applies to the current renewal and every later one, and it keeps applying after an upgrade, downgrade or crossgrade. It does not change past transactions.
+- It does not work for products shared through Family Sharing.
+
+So the repair flow is short. When the app first sees a transaction without a token (for example, in StoreKit's `Transaction.updates` listener after the customer opens the app), send its original transaction ID and the signed-in user to your server. The server checks the transaction with the App Store Server API and then sets the token, so future notifications name the user.
+
+## Step 4: Put the ID inside the Google Play purchase
+
+Google Play has a similar field with a different purpose. `setObfuscatedAccountId` takes "an optional obfuscated string that is uniquely associated with the purchaser's user account in your app". Google uses it to spot fraud, such as "many devices making purchases on the same account within a brief timeframe", and you can read it back from the `Purchase` object ([Android Developers](https://developer.android.com/reference/com/android/billingclient/api/BillingFlowParams.Builder#setObfuscatedAccountId(java.lang.String))).
+
+Two rules from the same page are strict:
+
+- **No personal data.** Google says that storing personal data such as a cleartext email "results in purchases being blocked", and recommends encryption or a one-way hash.
+- **64 characters at most.** A SHA-256 hash in hex is exactly 64 characters, and a UUID is 36.
+
+```kotlin
+// Kotlin, Play Billing Library. accountHash = sha256Hex(purchaseUuid)
+val params = BillingFlowParams.newBuilder()
+    .setProductDetailsParamsList(listOf(productParams))
+    .setObfuscatedAccountId(accountHash)
+    .build()
+billingClient.launchBillingFlow(activity, params)
+```
+
+Your server then reads the same value from the Google Play Developer API (`externalAccountIdentifiers.obfuscatedExternalAccountId` on a subscription from `purchases.subscriptionsv2.get`) and matches it to the user. Google's security guide asks you to do exactly this check before you grant access: if you set the field, "check that the purchase mapping matches the expected user account in your system" ([Android Developers](https://developer.android.com/google/play/billing/security#verify)).
+
+A resubscribe from the Play Store does not pass through your app either. It arrives with a new purchase token and, often, no account ID. For those, link by `linkedPurchaseToken`, which points at the earlier purchase that you already linked.
+
+## When two accounts claim one purchase
+
+One Apple Account or Google account can be signed in to two of your app's accounts. A customer buys on account A, signs out, signs in as B, and taps Restore. The store returns the same purchase, and your backend must decide who owns it. Common choices:
+
+| Rule | What happens | Good for |
+|---|---|---|
+| Transfer | The purchase moves to B; A loses access | Most consumer apps |
+| Transfer only if A has no active subscription | B gets an error while A is subscribed | Apps where sharing accounts is a problem |
+| Keep with the first owner | B always gets an error | Apps that sell per seat |
+| Share | Both accounts keep access | Family or couple apps |
+
+Write the rule down, put it in your support replies, and log every transfer. Our post on [restore purchases](https://raw.githubusercontent.com/revenuedot/docs/main/blog/restore-purchases-ios-android.md) shows what App Review expects from the Restore button.
+
+## Do it with RevenueDot
+
+RevenueDot is an open-source backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Here is how it handles each part of this post:
+
+- **logIn and merges.** `logIn` attaches your ID to the customer. An anonymous customer that logs in to a new ID keeps its purchases, and an anonymous customer that logs in to an existing ID is merged into it unless that ID already has an anonymous ID of its own. The full table is in [customers and app user IDs](https://raw.githubusercontent.com/revenuedot/docs/main/docs/concepts/customers-and-app-user-ids.md).
+- **App Store notifications use the token.** When Apple sends a notification about a purchase RevenueDot has not seen, such as an offer code redeemed in the App Store, and its `appAccountToken` equals an existing customer's app user ID, RevenueDot records the purchase on that customer. With **Track new purchases from server-to-server notifications** turned on, it also creates the customer if none exists. The code is in [stores/apple/notifications.ts](https://github.com/revenuedot/revenuedot/blob/main/apps/server/src/stores/apple/notifications.ts) and [services/purchases.ts](https://github.com/revenuedot/revenuedot/blob/main/apps/server/src/services/purchases.ts).
+- **Promotional offers carry the same token.** When the app user ID is a UUID, RevenueDot signs iOS promotional offers with it as the `appAccountToken` ([services/promo-offers.ts](https://github.com/revenuedot/revenuedot/blob/main/apps/server/src/services/promo-offers.ts)).
+- **Google Play links by purchase token.** RevenueDot links a Google Play purchase to the customer whose app posted its token, and links upgrades, downgrades and resubscribes through `linkedPurchaseToken`. It does not read `obfuscatedExternalAccountId` today, so keep your own check if you rely on it.
+- **You pick the restore rule.** The four rules in the table above are the project's transfer behavior, set in **Project settings** or with the API. A move fires a `TRANSFER` [webhook](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md) with both customers' IDs, so your own database follows.
+
+To be clear about where this stands: a real App Store sandbox purchase has run end to end against RevenueDot. Google Play handling is tested against a copy of Google's API, and no real Google Play purchase has yet run end to end.
+
+New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md). Its code says `import RevenueCat` because it is built from RevenueCat's MIT-licensed SDK, and it needs no RevenueCat account. Our post on [syncing subscription status to your backend](https://raw.githubusercontent.com/revenuedot/docs/main/blog/sync-subscription-status-to-your-backend.md) shows the webhook receiver that keeps your users table current, and the [Flutter](https://raw.githubusercontent.com/revenuedot/docs/main/blog/flutter-in-app-purchases-tutorial.md) and [React Native and Expo](https://raw.githubusercontent.com/revenuedot/docs/main/blog/react-native-expo-subscriptions-tutorial.md) tutorials set up the app.
+
+**Switching from RevenueCat? Keep your SDK and change one line.** An app that ships the RevenueCat SDK points its proxy URL at RevenueDot and keeps its app user IDs, `logIn` calls and customers. The [importer](https://raw.githubusercontent.com/revenuedot/docs/main/blog/migrating-from-revenuecat-without-data-loss.md) brings every customer across under the same IDs. See the [comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat) and the [fee calculator](https://revenuedot.app/tools/revenuecat-fee-calculator).
+
+[Start for free on RevenueDot Cloud](https://app.revenuedot.app/signup). Building and testing are free, no card needed. Add a card when you go live; Pro costs $0 until your apps make $10,000 a month. See [pricing](https://revenuedot.app/pricing).
+
+## FAQ
+
+### How do I connect a RevenueCat or RevenueDot customer to my Supabase user?
+
+Call `Purchases.logIn` with the Supabase user's ID right after sign-in and before you show a paywall. Then read `app_user_id` in your webhook handler and update the row with that ID. Use the same ID in the iOS app, the Android app and any web checkout.
+
+### What is appAccountToken in StoreKit 2?
+
+It is a UUID you attach to a purchase with `Product.PurchaseOption.appAccountToken(_:)`. Apple stores it with the transaction and returns it in the transaction, the renewal info and server notifications, so your server knows which of your users bought ([Apple](https://developer.apple.com/documentation/appstoreserverapi/appaccounttoken)).
+
+### Why is appAccountToken empty on my transactions?
+
+Either the purchase was made outside your app, for example with an offer code in the App Store, or the ID you passed was not a UUID. RevenueCat staff say the field stays empty unless the app user ID is a UUID ([RevenueCat Community](https://community.revenuecat.com/general-questions-7/what-functionality-do-we-lose-if-we-don-t-use-a-uuid-for-app-user-id-6441)). Set it later with Apple's Set App Account Token endpoint.
+
+### Can I put the user's email in obfuscatedAccountId?
+
+No. Google says that personal data such as a cleartext email in this field "results in purchases being blocked". Send a one-way hash of your user ID instead, at most 64 characters long ([Android Developers](https://developer.android.com/reference/com/android/billingclient/api/BillingFlowParams.Builder#setObfuscatedAccountId(java.lang.String))).
+
+### Should I use the email address as the app user ID?
+
+No. Emails change, they are personal data that ends up in every log and webhook, and RevenueCat's guide advises against them ([RevenueCat](https://www.revenuecat.com/docs/customers/identifying-customers)). Use a random UUID from your own database.
 
 **About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
 
