@@ -34491,7 +34491,12 @@ paths:
                         description: The transcript (self-host runtime; empty for Durable Object conversations, whose messages live in the object).
                       streaming:
                         type: boolean
-                        description: An answer is being written now; GET …/stream resumes it.
+                        description: An answer was being written when `messages` was read; GET …/stream?stream_id= replays it onto them.
+                      stream_id:
+                        type:
+                          - string
+                          - "null"
+                        description: "The answer `streaming` refers to. Pass it to GET …/stream: the answer is replayed even if it ended since, and `messages` does not have it yet."
                       last_stream:
                         type:
                           - object
@@ -34776,6 +34781,11 @@ paths:
           schema:
             type: string
             description: A conversation id (aic...).
+        - name: stream_id
+          in: query
+          schema:
+            type: string
+            description: "The `stream_id` GET …/conversations/{conversation_id} returned: replays that answer, whether or not it has ended since. Leave out for the answer being written now."
       responses:
         "200":
           description: The answer from its first chunk.
@@ -34785,7 +34795,7 @@ paths:
                 type: string
                 description: "AI SDK UI message stream: `data: <chunk JSON>` lines (start, text-delta, tool-input-available, tool-approval-request, tool-output-available, error, finish ...), ending with `data: [DONE]`."
         "204":
-          description: Nothing is being written.
+          description: Nothing is being written (or no answer has this `stream_id`).
         "401":
           $ref: "#/components/responses/V2Error401"
         "402":
