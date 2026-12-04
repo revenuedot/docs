@@ -35,7 +35,8 @@ const uiMessage = obj({
 }, ["id", "role", "parts"]);
 const conversationDetail = { allOf: [conversation, obj({
   messages: arr(uiMessage, { description: "The transcript (self-host runtime; empty for Durable Object conversations, whose messages live in the object)." }),
-  streaming: bool("An answer is being written now; GET …/stream resumes it."),
+  streaming: bool("An answer was being written when `messages` was read; GET …/stream?stream_id= replays it onto them."),
+  stream_id: nstr("The answer `streaming` refers to. Pass it to GET …/stream: the answer is replayed even if it ended since, and `messages` does not have it yet."),
   last_stream: { ...obj({ status: en(["done", "error", "stopped", "interrupted"]), error: nstr() }), type: ["object", "null"] },
 })] };
 const sse = (description) => ({ description, content: { "text/event-stream": { schema: str("AI SDK UI message stream: `data: <chunk JSON>` lines (start, text-delta, tool-input-available, tool-approval-request, tool-output-available, error, finish ...), ending with `data: [DONE]`.") } } });
@@ -97,9 +98,10 @@ export const assistantPaths = {
       responses: { 200: sse("The answer, streamed."), ...v2Errors(400, 401, 403, 404, 503), ...locked } }),
   },
   [`${P}/ai/conversations/{conversation_id}/stream`]: {
-    get: op({ ...s, id: "resumeAiConversation", tag: "RevenueDot AI", summary: "Resume the answer being written", source: AI, parameters: [project, conversationId],
+    get: op({ ...s, id: "resumeAiConversation", tag: "RevenueDot AI", summary: "Resume the answer being written", source: AI,
+      parameters: [project, conversationId, { name: "stream_id", in: "query", schema: str("The `stream_id` GET …/conversations/{conversation_id} returned: replays that answer, whether or not it has ended since. Leave out for the answer being written now.") }],
       description: "Replays the answer's chunks stored so far, then follows it to the end. A stream with no new chunk for 60 seconds is marked interrupted.",
-      responses: { 200: sse("The answer from its first chunk."), 204: { description: "Nothing is being written." }, ...E(404) } }),
+      responses: { 200: sse("The answer from its first chunk."), 204: { description: "Nothing is being written (or no answer has this `stream_id`)." }, ...E(404) } }),
   },
   [`${P}/ai/conversations/{conversation_id}/stop`]: {
     post: op({ ...s, id: "stopAiConversation", tag: "RevenueDot AI", summary: "Stop the answer being written", source: AI, parameters: [project, conversationId],

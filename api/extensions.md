@@ -11806,6 +11806,12 @@ Replays the answer's chunks stored so far, then follows it to the end. A stream 
 | `project_id` | string | yes | Project id (proj...). |
 | `conversation_id` | string | yes |  |
 
+**Query parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `stream_id` | string | no |  |
+
 **Example request**
 
 ```bash
@@ -11815,7 +11821,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/ai/conversations/$CONVERSATION_
 **Responses**
 
 - **200**: The answer from its first chunk.
-- **204**: Nothing is being written.
+- **204**: Nothing is being written (or no answer has this `stream_id`).
 - **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
 - **402**: Live data is paused: the project's owner went live more than 14 days ago without starting Pro (RevenueDot Cloud only). Sandbox reads (`environment=sandbox`) and secret-key reads of one customer, subscription or purchase are never paused. Returns [V2Error](#v2error).
 - **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
