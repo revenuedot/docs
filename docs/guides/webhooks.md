@@ -5,7 +5,7 @@ description: Add a webhook URL, keep the whsec_ signing secret, verify the X-Rev
 
 # How do I receive and verify RevenueDot webhooks?
 
-Add a webhook in the dashboard or with the API and keep the `whsec_...` signing secret it returns. RevenueDot then POSTs each event to your URL as JSON in RevenueCat's webhook format. Verify the `X-RevenueCat-Webhook-Signature` header against the **raw** request body, answer **200** quickly, and ignore events whose `event.id` you have already handled. Anything but 200 is retried after 5, 10, 20, 40 and 80 minutes.
+Add a webhook in the dashboard or with the API and keep the `whsec_...` signing secret it returns. RevenueDot then POSTs each event to your URL as JSON in RevenueCat's webhook format. Verify the `X-RevenueCat-Webhook-Signature` header against the **raw** request body, answer **200** quickly, and ignore events whose `event.id` you have already handled. Anything but 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## 1. Add a webhook
 In the dashboard: **Integrations → Webhooks → Add webhook**. Or with the API:
@@ -143,7 +143,7 @@ If you set an `authorization_header`, also compare the `Authorization` header wi
 ## 4. Retries and delivery guarantees
 - **Only HTTP 200 counts as delivered.** A 201, 204 or redirect is treated as a failure. RevenueCat documents the same rule for its [webhooks](https://www.revenuecat.com/docs/integrations/webhooks).
 - **Timeout:** 60 seconds per attempt.
-- **Schedule:** after a failure, RevenueDot retries after 5, 10, 20, 40 and 80 minutes (6 attempts in all), then marks the delivery `failed`.
+- **Schedule:** after a failure, RevenueDot retries after 2.5, 5, 10, 20 and 40 minutes (6 attempts in all), then marks the delivery `failed`.
 - **At least once:** a delivery can arrive more than once, for example when your 200 is lost. Deduplicate on `event.id`.
 - **Order is not guaranteed.** Use the timestamps in the event (`event_timestamp_ms`, `purchased_at_ms`, `expiration_at_ms`), or fetch the customer's current state with `GET /v1/subscribers/{app_user_id}` when order matters.
 - **Every matching webhook gets its own delivery**, so two URLs each receive every event.

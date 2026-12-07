@@ -31,7 +31,7 @@ The RevenueDot webhook event INVOICE_ISSUANCE is never sent, because RevenueDot 
 1. Do not wait for this event.
 2. If you migrate from RevenueCat and used it, take invoices from Stripe's own webhooks instead.
 3. Keep a no-op case for it if you share a handler between both systems.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

@@ -88,7 +88,7 @@ Yes. The importer can copy your existing public app keys, so apps already in you
 That is the design goal. Import customers and their current access, forward store notifications so RevenueCat and RevenueDot both stay current, compare them, then ship an app update with the proxy URL. See [Migrate from RevenueCat](../migrate/README.md). The importer is not on npm yet; run it from source.
 
 ## Do webhooks look the same as RevenueCat's?
-Yes, same body shape and the same `X-RevenueCat-Webhook-Signature` style of header, with the same retry schedule of 5, 10, 20, 40 and 80 minutes ([RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks)). Some event types are accepted in filters but never sent yet. See [Webhooks](../guides/webhooks.md).
+Yes, same body shape and the same `X-RevenueCat-Webhook-Signature` style of header, with the same retry schedule of about 2.5, 5, 10, 20 and 40 minutes ([RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks)). Some event types are accepted in filters but never sent yet. See [Webhooks](../guides/webhooks.md).
 
 ## Does it have a dashboard?
 Yes. On RevenueDot Cloud it is at [app.revenuedot.app/login](https://app.revenuedot.app/login). It has overview metrics, customers, catalog, webhooks, API keys and setup health.

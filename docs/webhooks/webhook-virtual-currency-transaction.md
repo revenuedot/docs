@@ -31,7 +31,7 @@ The RevenueDot webhook event VIRTUAL_CURRENCY_TRANSACTION means a customer was c
 1. Credit the currency once, keyed on `event.id` or the transaction ID.
 2. Branch on `source` if you treat ad rewards differently from purchases.
 3. Do not treat it as revenue: the purchase has its own event.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

@@ -31,7 +31,7 @@ The RevenueDot webhook event INITIAL_PURCHASE means a customer bought a subscrip
 1. Grant the entitlements in `entitlement_ids` until `expiration_at_ms`.
 2. Record `original_transaction_id` as the key for the whole subscription.
 3. In a trial, do not count revenue yet: `price` is the money that moved, and is 0 for a free trial.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

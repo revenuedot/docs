@@ -16860,7 +16860,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/integrations/partners" -H "Auth
 
 `POST /v2/projects/{project_id}/integrations/partners` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:integrations:read_write`
 
-Every event webhooks get is also sent to each enabled integration whose filters match, with the webhook retry schedule (5, 10, 20, 40, 80 minutes). Secrets are encrypted at rest and never returned. The connections are saved here too: `apple_search_ads` with an Apple Search Ads API user (for campaign names), `intercom_inbox` with the Intercom app's `client_secret`, and `zendesk` with no settings (it marks the sidebar app as installed). AdMob connects through `POST /v2/projects/{project_id}/ads/admob/connect`.
+Every event webhooks get is also sent to each enabled integration whose filters match, with the webhook retry schedule (2.5, 5, 10, 20, 40 minutes). Secrets are encrypted at rest and never returned. The connections are saved here too: `apple_search_ads` with an Apple Search Ads API user (for campaign names), `intercom_inbox` with the Intercom app's `client_secret`, and `zendesk` with no settings (it marks the sidebar app as installed). AdMob connects through `POST /v2/projects/{project_id}/ads/admob/connect`.
 
 **Path parameters**
 
@@ -28679,7 +28679,7 @@ Description: Every webhook event type RevenueDot sends, when each fires, its fie
 RevenueDot POSTs one JSON event per request to each matching webhook: `{ "api_version": "1.0", "event": { ... } }`. The payload matches RevenueCat's webhook format field for field, so existing handlers keep working. Set up, verify and test webhooks with the [webhooks guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 
 - **Headers:** `Content-Type: application/json`, `User-Agent: RevenueDot-Webhooks/1.0`, `X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>`, and your `Authorization` header when you set one.
-- **Delivery:** only HTTP 200 counts. Anything else, or no answer within 60 seconds, is retried after 5, 10, 20, 40 and 80 minutes, then marked failed. Deliveries can repeat: deduplicate on `event.id`.
+- **Delivery:** only HTTP 200 counts. Anything else, or no answer within 60 seconds, is retried after 2.5, 5, 10, 20 and 40 minutes, then marked failed. Deliveries can repeat: deduplicate on `event.id`.
 - **Examples:** recorded from a RevenueDot server on 2026-09-30 with Test Store purchases. Events that the Test Store cannot produce (pause, product change, extension, refund reversal, uncancellation, price consent) show the same builder's output with App Store or Google Play values. `PURCHASE_REDEEMED` and the funnel events show the builder's output for a web checkout on a test-mode Stripe account.
 
 | Event | When it is sent |

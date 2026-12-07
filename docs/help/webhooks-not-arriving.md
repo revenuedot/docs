@@ -38,7 +38,7 @@ curl -s -X POST -H "Authorization: Bearer $SECRET_KEY" \
 
 ## Retries and timing
 - The server sends due webhooks from a background job every 30 seconds, and right after a purchase.
-- A failed attempt is retried after 5, 10, 20, 40 and 80 minutes. After that the delivery is marked `failed`. This matches RevenueCat's schedule ([RevenueCat docs](https://www.revenuecat.com/docs/integrations/webhooks)).
+- A failed attempt is retried after 2.5, 5, 10, 20 and 40 minutes. After that the delivery is marked `failed`. This matches RevenueCat's schedule ([RevenueCat docs](https://www.revenuecat.com/docs/integrations/webhooks)).
 - Retry by hand from the dashboard, or with `POST /v2/projects/{project_id}/webhooks/{webhook_id}/deliveries/{delivery_id}/retry`.
 - Delivery is at least once. Deduplicate on `event.id`.
 

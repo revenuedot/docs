@@ -30,7 +30,7 @@ The RevenueDot webhook event NON_RENEWING_PURCHASE means a customer made a one-t
 1. Deliver the item or grant the entitlement. For a consumable, credit it once, keyed on `transaction_id`.
 2. Count the revenue from `price`.
 3. If `expiration_at_ms` is null the entitlement is for life.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

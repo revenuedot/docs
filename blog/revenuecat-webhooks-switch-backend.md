@@ -17,7 +17,7 @@ This post is for teams whose backend already depends on RevenueCat webhooks: a h
 ## The short answer
 
 - **Same payload.** RevenueDot sends RevenueCat's webhook format, so "handlers written for RevenueCat's webhooks work unchanged" ([RevenueDot webhooks guide](../docs/guides/webhooks.md)).
-- **Same delivery rules.** Only a 200 counts, each attempt waits up to 60 seconds, and an optional `Authorization` header and an HMAC signature are available on both ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)).
+- **Same delivery rules.** Only a 200 counts, each attempt waits up to 60 seconds, failures retry after about 2.5, 5, 10, 20 and 40 minutes, and an optional `Authorization` header and an HMAC signature are available on both ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)).
 - **19 of 22 event types.** RevenueCat lists 22 types ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). RevenueDot does not send `TEMPORARY_ENTITLEMENT_GRANT`, `INVOICE_ISSUANCE` or `EXPERIMENT_EXPOSURE`.
 - **Different event IDs.** The two systems give the same purchase different `event.id` values, so deduplicating on `event.id` alone does not stop double handling during the overlap.
 - **Listen to one system at a time.** Keep RevenueCat as the source until your app update is out, log RevenueDot's events beside it, compare, then flip.
@@ -30,6 +30,7 @@ This post is for teams whose backend already depends on RevenueCat webhooks: a h
 | Event names | `INITIAL_PURCHASE`, `RENEWAL`, `CANCELLATION` and the rest | The same names |
 | Success | HTTP 200 only | HTTP 200 only; a 201, 204 or redirect is a failure |
 | Timeout | 60 seconds | 60 seconds |
+| Retries | Up to 5, after about 2.5, 5, 10, 20 and 40 minutes | 5, after 2.5, 5, 10, 20 and 40 minutes, then the delivery is marked failed |
 | Authorization header | Optional, set per webhook | Optional, set per webhook |
 | Signature | Optional HMAC-SHA256 in `X-RevenueCat-Webhook-Signature` | HMAC-SHA256 in `X-RevenueCat-Webhook-Signature`, on every delivery |
 | Filters | Event type, environment, app | Event type, environment, app |
@@ -44,9 +45,8 @@ Read this list before the switch, because each item can change what your handler
 
 1. **Three event types are never sent.** `TEMPORARY_ENTITLEMENT_GRANT` covers access given during a store outage; RevenueDot does not grant access it has not verified, and the SDK keeps access on the device instead ([offline entitlements](../docs/guides/offline-entitlements.md)). `INVOICE_ISSUANCE` belongs to RevenueCat's own web billing. `EXPERIMENT_EXPOSURE` is the newest type in RevenueCat's list and is not sent by RevenueDot today; `EXPERIMENT_ENROLLMENT` is.
 2. **`SUBSCRIBER_ALIAS` is opt-in.** RevenueCat marks it as deprecated and says new projects do not receive it ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). RevenueDot sends it only to webhooks whose filter names it.
-3. **The retry schedule is longer.** RevenueCat retries up to 5 times at roughly 2.5, 5, 10, 20 and 40 minutes ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)). RevenueDot retries 5 times after 5, 10, 20, 40 and 80 minutes, then marks the delivery failed. A handler that is down for two hours still gets its events from RevenueDot.
-4. **The signature is always there.** On RevenueCat, signing is something you turn on. RevenueDot signs every delivery, so you can verify from day one. The header is `t=<unix seconds>,v1=<hex>`, where the hex is HMAC-SHA256 of `"<t>.<raw body>"` with your `whsec_` secret.
-5. **Extra types are opt-in.** RevenueDot can also send funnel and paywall events, but only to webhooks whose filter names them, so a handler written for RevenueCat's types never sees them ([webhooks guide](../docs/guides/webhooks.md)).
+3. **The signature is always there.** On RevenueCat, signing is something you turn on. RevenueDot signs every delivery, so you can verify from day one. The header is `t=<unix seconds>,v1=<hex>`, where the hex is HMAC-SHA256 of `"<t>.<raw body>"` with your `whsec_` secret.
+4. **Extra types are opt-in.** RevenueDot can also send funnel and paywall events, but only to webhooks whose filter names them, so a handler written for RevenueCat's types never sees them ([webhooks guide](../docs/guides/webhooks.md)).
 
 ## The safe order for the switch
 
@@ -134,7 +134,7 @@ Yes, if both systems send to handlers that act. Both see every store notificatio
 
 ### How does RevenueCat retry failed webhooks?
 
-RevenueCat retries up to 5 times with backoff, at roughly 2.5, 5, 10, 20 and 40 minutes, and only HTTP 200 counts as success ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)). RevenueDot also retries 5 times, after 5, 10, 20, 40 and 80 minutes.
+RevenueCat retries up to 5 times with backoff, at roughly 2.5, 5, 10, 20 and 40 minutes, and only HTTP 200 counts as success ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)). RevenueDot retries on the same schedule: 5 times, after 2.5, 5, 10, 20 and 40 minutes, then it marks the delivery failed.
 
 ### Do imported customers trigger webhooks?
 

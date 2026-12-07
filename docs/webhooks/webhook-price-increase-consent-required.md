@@ -31,7 +31,7 @@ The RevenueDot webhook event PRICE_INCREASE_CONSENT_REQUIRED means a store asked
 1. Show a message in your app that the new price needs their consent.
 2. Watch for `PRICE_INCREASE_CONSENT_APPROVED` or an `EXPIRATION`.
 3. Use `currency` and `country_code` to say which price applies.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

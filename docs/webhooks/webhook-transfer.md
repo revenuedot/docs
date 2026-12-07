@@ -31,7 +31,7 @@ The RevenueDot webhook event TRANSFER means a purchase moved from one customer t
 1. Move the entitlement in your own database from the `transferred_from` ids to the `transferred_to` ids.
 2. Do not treat it as a purchase: no money moves.
 3. Check the project's transfer behaviour if transfers surprise you.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

@@ -4017,7 +4017,7 @@ The default `docker-compose.yml` passes `REVENUEDOT_PAY_URL` and `REVENUEDOT_CUS
 Source: https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md
 Description: Add a webhook URL, keep the whsec_ signing secret, verify the X-RevenueCat-Webhook-Signature HMAC on the raw body, answer 200 fast and deduplicate on event.id. Failed deliveries retry 5 times.
 
-Add a webhook in the dashboard or with the API and keep the `whsec_...` signing secret it returns. RevenueDot then POSTs each event to your URL as JSON in RevenueCat's webhook format. Verify the `X-RevenueCat-Webhook-Signature` header against the **raw** request body, answer **200** quickly, and ignore events whose `event.id` you have already handled. Anything but 200 is retried after 5, 10, 20, 40 and 80 minutes.
+Add a webhook in the dashboard or with the API and keep the `whsec_...` signing secret it returns. RevenueDot then POSTs each event to your URL as JSON in RevenueCat's webhook format. Verify the `X-RevenueCat-Webhook-Signature` header against the **raw** request body, answer **200** quickly, and ignore events whose `event.id` you have already handled. Anything but 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## 1. Add a webhook
 In the dashboard: **Integrations → Webhooks → Add webhook**. Or with the API:
@@ -4155,7 +4155,7 @@ If you set an `authorization_header`, also compare the `Authorization` header wi
 ## 4. Retries and delivery guarantees
 - **Only HTTP 200 counts as delivered.** A 201, 204 or redirect is treated as a failure. RevenueCat documents the same rule for its [webhooks](https://www.revenuecat.com/docs/integrations/webhooks).
 - **Timeout:** 60 seconds per attempt.
-- **Schedule:** after a failure, RevenueDot retries after 5, 10, 20, 40 and 80 minutes (6 attempts in all), then marks the delivery `failed`.
+- **Schedule:** after a failure, RevenueDot retries after 2.5, 5, 10, 20 and 40 minutes (6 attempts in all), then marks the delivery `failed`.
 - **At least once:** a delivery can arrive more than once, for example when your 200 is lost. Deduplicate on `event.id`.
 - **Order is not guaranteed.** Use the timestamps in the event (`event_timestamp_ms`, `purchased_at_ms`, `expiration_at_ms`), or fetch the customer's current state with `GET /v1/subscribers/{app_user_id}` when order matters.
 - **Every matching webhook gets its own delivery**, so two URLs each receive every event.
@@ -6642,7 +6642,7 @@ RevenueDot has every entry of RevenueCat's integration catalogue, 37 in all ([th
 - **Ads:** [Google AdMob](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/ads.md#admob).
 - **Support:** [Intercom inbox](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/support-integrations.md#intercom), [Zendesk](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/support-integrations.md#zendesk).
 
-Open **Integrations** in the dashboard, pick the tool, paste its key and click **Connect**. From then on, every event your webhooks would get also goes to that tool: purchases, trials, conversions, renewals, cancellations, refunds, billing issues and more. Event names and reserved attributes match [RevenueCat's integrations](https://www.revenuecat.com/docs/integrations/third-party-integrations/amplitude), so charts and funnels built on `rc_initial_purchase_event` keep working after you switch. Failed sends retry after 5, 10, 20, 40 and 80 minutes, and each integration has a delivery log with the request, the answer and **Retry**.
+Open **Integrations** in the dashboard, pick the tool, paste its key and click **Connect**. From then on, every event your webhooks would get also goes to that tool: purchases, trials, conversions, renewals, cancellations, refunds, billing issues and more. Event names and reserved attributes match [RevenueCat's integrations](https://www.revenuecat.com/docs/integrations/third-party-integrations/amplitude), so charts and funnels built on `rc_initial_purchase_event` keep working after you switch. Failed sends retry after 2.5, 5, 10, 20 and 40 minutes, and each integration has a delivery log with the request, the answer and **Retry**.
 
 For your own warehouse, a **scheduled data export** writes CSV or Parquet files of transactions, customers, subscriptions, events and paywall events, with the columns you pick, to Amazon S3, Cloudflare R2, Google Cloud Storage or Azure Blob Storage, or emails download links to members of your project. It runs every 4, 6, 8 or 12 hours, every day or every week.
 
@@ -9650,7 +9650,7 @@ Sources: [`apps/server/src/routes/sdk.ts`](https://github.com/revenuedot/revenue
 ## Webhooks
 - **Payload:** RevenueCat's shape, `{ "api_version": "1.0", "event": { ... } }`, sent as a `POST` with JSON.
 - **Headers:** an optional `Authorization` header you configure, plus `X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>` signed with your `whsec_...` secret, and `User-Agent: RevenueDot-Webhooks/1.0`.
-- **Delivery:** only HTTP 200 counts as delivered. Failed deliveries retry after 5, 10, 20, 40 and 80 minutes, then stop. Each attempt times out after 60 seconds. You can retry by hand in the dashboard or the API.
+- **Delivery:** only HTTP 200 counts as delivered. Failed deliveries retry after 2.5, 5, 10, 20 and 40 minutes, then stop. Each attempt times out after 60 seconds. You can retry by hand in the dashboard or the API.
 - **Event types sent today (19 of 21):** `INITIAL_PURCHASE`, `RENEWAL`, `CANCELLATION`, `UNCANCELLATION`, `NON_RENEWING_PURCHASE`, `SUBSCRIPTION_PAUSED`, `EXPIRATION`, `BILLING_ISSUE`, `PRODUCT_CHANGE`, `SUBSCRIPTION_EXTENDED`, `REFUND_REVERSED`, `TRANSFER`, `PRICE_INCREASE_CONSENT_REQUIRED`, `PRICE_INCREASE_CONSENT_APPROVED`, `VIRTUAL_CURRENCY_TRANSACTION`, `EXPERIMENT_ENROLLMENT`, `PURCHASE_REDEEMED`, `TEST`, and `SUBSCRIBER_ALIAS` to webhooks whose filter names it.
 - **RevenueDot's own types, opt-in:** `FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED` and `FUNNEL_PURCHASE` from [funnels](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/funnels.md), sent only to webhooks whose filter names them.
 - **Accepted in filters but never sent:** `TEMPORARY_ENTITLEMENT_GRANT` (RevenueDot never grants unverified access during a store outage) and `INVOICE_ISSUANCE` (RevenueCat Billing only).
@@ -26548,7 +26548,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/integrations/partners" -H "Auth
 
 `POST /v2/projects/{project_id}/integrations/partners` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:integrations:read_write`
 
-Every event webhooks get is also sent to each enabled integration whose filters match, with the webhook retry schedule (5, 10, 20, 40, 80 minutes). Secrets are encrypted at rest and never returned. The connections are saved here too: `apple_search_ads` with an Apple Search Ads API user (for campaign names), `intercom_inbox` with the Intercom app's `client_secret`, and `zendesk` with no settings (it marks the sidebar app as installed). AdMob connects through `POST /v2/projects/{project_id}/ads/admob/connect`.
+Every event webhooks get is also sent to each enabled integration whose filters match, with the webhook retry schedule (2.5, 5, 10, 20, 40 minutes). Secrets are encrypted at rest and never returned. The connections are saved here too: `apple_search_ads` with an Apple Search Ads API user (for campaign names), `intercom_inbox` with the Intercom app's `client_secret`, and `zendesk` with no settings (it marks the sidebar app as installed). AdMob connects through `POST /v2/projects/{project_id}/ads/admob/connect`.
 
 **Path parameters**
 
@@ -38367,7 +38367,7 @@ Description: Every webhook event type RevenueDot sends, when each fires, its fie
 RevenueDot POSTs one JSON event per request to each matching webhook: `{ "api_version": "1.0", "event": { ... } }`. The payload matches RevenueCat's webhook format field for field, so existing handlers keep working. Set up, verify and test webhooks with the [webhooks guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 
 - **Headers:** `Content-Type: application/json`, `User-Agent: RevenueDot-Webhooks/1.0`, `X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>`, and your `Authorization` header when you set one.
-- **Delivery:** only HTTP 200 counts. Anything else, or no answer within 60 seconds, is retried after 5, 10, 20, 40 and 80 minutes, then marked failed. Deliveries can repeat: deduplicate on `event.id`.
+- **Delivery:** only HTTP 200 counts. Anything else, or no answer within 60 seconds, is retried after 2.5, 5, 10, 20 and 40 minutes, then marked failed. Deliveries can repeat: deduplicate on `event.id`.
 - **Examples:** recorded from a RevenueDot server on 2026-09-30 with Test Store purchases. Events that the Test Store cannot produce (pause, product change, extension, refund reversal, uncancellation, price consent) show the same builder's output with App Store or Google Play values. `PURCHASE_REDEEMED` and the funnel events show the builder's output for a web checkout on a test-mode Stripe account.
 
 | Event | When it is sent |
@@ -47270,7 +47270,7 @@ The RevenueDot webhook event BILLING_ISSUE means a subscription's renewal paymen
 1. Keep access until `grace_period_expiration_at_ms` when it is set, otherwise follow the store's guidance for your app.
 2. Ask the customer to update their payment method.
 3. Expect `RENEWAL` if billing recovers, or `EXPIRATION` with `BILLING_ERROR` if the store gives up.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -47360,7 +47360,7 @@ The RevenueDot webhook event CANCELLATION means a subscription will not renew, o
 1. For an unsubscribe, keep access until `expiration_at_ms` and start your win-back flow.
 2. For `CUSTOMER_SUPPORT` with a negative price, revoke access now.
 3. Use `cancel_reason` to separate voluntary from billing-related churn.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -47450,7 +47450,7 @@ The RevenueDot webhook event EXPERIMENT_ENROLLMENT means a customer joined an of
 1. Store the `experiment_id` and `experiment_variant` (`a` is the control) against the customer so your analytics can split results.
 2. Do not use it to grant anything.
 3. Use a webhook set to production and all apps if you need it.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -47539,7 +47539,7 @@ The RevenueDot webhook event EXPIRATION means a customer's access has ended.
 1. Remove the entitlements of the subscription.
 2. Use `expiration_reason` to choose the win-back message: a billing error needs a payment prompt.
 3. Keep the customer's data.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -47628,7 +47628,7 @@ The RevenueDot webhook event INITIAL_PURCHASE means a customer bought a subscrip
 1. Grant the entitlements in `entitlement_ids` until `expiration_at_ms`.
 2. Record `original_transaction_id` as the key for the whole subscription.
 3. In a trial, do not count revenue yet: `price` is the money that moved, and is 0 for a free trial.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -47717,7 +47717,7 @@ The RevenueDot webhook event INVOICE_ISSUANCE is never sent, because RevenueDot 
 1. Do not wait for this event.
 2. If you migrate from RevenueCat and used it, take invoices from Stripe's own webhooks instead.
 3. Keep a no-op case for it if you share a handler between both systems.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -47803,7 +47803,7 @@ The RevenueDot webhook event NON_RENEWING_PURCHASE means a customer made a one-t
 1. Deliver the item or grant the entitlement. For a consumable, credit it once, keyed on `transaction_id`.
 2. Count the revenue from `price`.
 3. If `expiration_at_ms` is null the entitlement is for life.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -47892,7 +47892,7 @@ The RevenueDot webhook event PRICE_INCREASE_CONSENT_APPROVED means a customer ac
 1. Record the new price for revenue reports and stop the reminder.
 2. Do not change access.
 3. Compare accepted and expired customers to learn the effect of the increase.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -47981,7 +47981,7 @@ The RevenueDot webhook event PRICE_INCREASE_CONSENT_REQUIRED means a store asked
 1. Show a message in your app that the new price needs their consent.
 2. Watch for `PRICE_INCREASE_CONSENT_APPROVED` or an `EXPIRATION`.
 3. Use `currency` and `country_code` to say which price applies.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -48070,7 +48070,7 @@ The RevenueDot webhook event PRODUCT_CHANGE means a customer switched a subscrip
 1. For an upgrade, switch the entitlement to `new_product_id` now.
 2. For a scheduled change, keep the current product and plan the switch for the renewal.
 3. Do not treat the old product's end as a cancellation: no `CANCELLATION` or `EXPIRATION` is sent for it.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -48159,7 +48159,7 @@ The RevenueDot webhook event PURCHASE_REDEEMED means a web purchase was redeemed
 1. Link the web purchase to the app user in your own records.
 2. Grant the entitlements the web purchase unlocks.
 3. Do not treat it as a new purchase: the purchase has its own events.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -48248,7 +48248,7 @@ The RevenueDot webhook event REFUND_REVERSED means the store took back a refund,
 1. Restore the access or item that the refund removed.
 2. Undo the refund in your revenue records: `price` is the money that moved back.
 3. Match it to the earlier refund by `transaction_id`.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -48337,7 +48337,7 @@ The RevenueDot webhook event RENEWAL means a subscription started a new paid per
 1. Extend the entitlements to the new `expiration_at_ms`.
 2. Count the revenue from `price`, which is the money that moved on this period.
 3. Use `is_trial_conversion` to measure trial conversion.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -48426,7 +48426,7 @@ The RevenueDot webhook event SUBSCRIBER_ALIAS means a new app user id was linked
 1. Add the new id to the customer's list of ids in your own records.
 2. Subscribe to it only if you need to follow id changes.
 3. Prefer reading `aliases` on any event, which lists every id of the customer.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -48514,7 +48514,7 @@ The RevenueDot webhook event SUBSCRIPTION_EXTENDED means a subscription's curren
 1. Extend access to the new `expiration_at_ms`.
 2. Do not count revenue: no money moved.
 3. Record why the extension was given.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -48603,7 +48603,7 @@ The RevenueDot webhook event SUBSCRIPTION_PAUSED means a Google Play subscriptio
 1. Keep access until `expiration_at_ms`.
 2. Show the resume date from `auto_resume_at_ms`.
 3. Expect a `RENEWAL` when it resumes.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -48692,7 +48692,7 @@ The RevenueDot webhook event TEMPORARY_ENTITLEMENT_GRANT is never sent, because 
 1. Do not wait for this event. Your handler may keep a case for it so a RevenueCat handler still compiles.
 2. If you migrate from RevenueCat, remove any logic that depends on it, or keep it as a no-op.
 3. Use the offline entitlements guide for how access works during an outage.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -48778,7 +48778,7 @@ The RevenueDot webhook event TEST is a sample event that RevenueDot sends only w
 1. Answer HTTP 200 and do not grant anything.
 2. Use it to check your signature verification against the real header.
 3. Look in the dashboard's delivery log if it does not arrive.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -48867,7 +48867,7 @@ The RevenueDot webhook event TRANSFER means a purchase moved from one customer t
 1. Move the entitlement in your own database from the `transferred_from` ids to the `transferred_to` ids.
 2. Do not treat it as a purchase: no money moves.
 3. Check the project's transfer behaviour if transfers surprise you.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -48955,7 +48955,7 @@ The RevenueDot webhook event UNCANCELLATION means a customer turned auto-renew b
 1. Stop any win-back message or offer for this customer.
 2. Mark the subscription as renewing again.
 3. Do not change access: it never stopped.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -49044,7 +49044,7 @@ The RevenueDot webhook event VIRTUAL_CURRENCY_TRANSACTION means a customer was c
 1. Credit the currency once, keyed on `event.id` or the transaction ID.
 2. Branch on `source` if you treat ad rewards differently from purchases.
 3. Do not treat it as revenue: the purchase has its own event.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -49232,7 +49232,7 @@ Yes. The importer can copy your existing public app keys, so apps already in you
 That is the design goal. Import customers and their current access, forward store notifications so RevenueCat and RevenueDot both stay current, compare them, then ship an app update with the proxy URL. See [Migrate from RevenueCat](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/README.md). The importer is not on npm yet; run it from source.
 
 ## Do webhooks look the same as RevenueCat's?
-Yes, same body shape and the same `X-RevenueCat-Webhook-Signature` style of header, with the same retry schedule of 5, 10, 20, 40 and 80 minutes ([RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks)). Some event types are accepted in filters but never sent yet. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
+Yes, same body shape and the same `X-RevenueCat-Webhook-Signature` style of header, with the same retry schedule of about 2.5, 5, 10, 20 and 40 minutes ([RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks)). Some event types are accepted in filters but never sent yet. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 
 ## Does it have a dashboard?
 Yes. On RevenueDot Cloud it is at [app.revenuedot.app/login](https://app.revenuedot.app/login). It has overview metrics, customers, catalog, webhooks, API keys and setup health.
@@ -49309,7 +49309,7 @@ Details: [Why are store notifications not arriving?](https://raw.githubuserconte
 | Symptom | Cause | Fix |
 |---|---|---|
 | No deliveries in the log | A filter excludes the event, or the webhook was created after it | Check `environment`, `event_types` and `app_id` |
-| Deliveries `pending` or `failed` | Your backend answered something other than 200, or took more than 60 seconds | Answer 200 fast. Retries follow after 5, 10, 20, 40 and 80 minutes |
+| Deliveries `pending` or `failed` | Your backend answered something other than 200, or took more than 60 seconds | Answer 200 fast. Retries follow after 2.5, 5, 10, 20 and 40 minutes |
 | Signature check fails | Verifying parsed JSON instead of the raw body, or using another webhook's secret | Verify the raw body with this webhook's `whsec_` secret. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md) |
 | A self-hosted server cannot reach `localhost:3000` | `localhost` is the container itself | Use `http://host.docker.internal:3000` |
 
@@ -49928,7 +49928,7 @@ curl -s -X POST -H "Authorization: Bearer $SECRET_KEY" \
 
 ## Retries and timing
 - The server sends due webhooks from a background job every 30 seconds, and right after a purchase.
-- A failed attempt is retried after 5, 10, 20, 40 and 80 minutes. After that the delivery is marked `failed`. This matches RevenueCat's schedule ([RevenueCat docs](https://www.revenuecat.com/docs/integrations/webhooks)).
+- A failed attempt is retried after 2.5, 5, 10, 20 and 40 minutes. After that the delivery is marked `failed`. This matches RevenueCat's schedule ([RevenueCat docs](https://www.revenuecat.com/docs/integrations/webhooks)).
 - Retry by hand from the dashboard, or with `POST /v2/projects/{project_id}/webhooks/{webhook_id}/deliveries/{delivery_id}/retry`.
 - Delivery is at least once. Deduplicate on `event.id`.
 
@@ -54632,7 +54632,7 @@ A real answer from a local server, after a Test Store purchase, starts like this
 - **Four stores for receipts**: App Store, Mac App Store, Google Play and our own Test Store. StoreKit 2 signed transactions are verified against Apple's certificate chain. Google purchases are read from the Play Developer API and acknowledged.
 - **Store notifications**: App Store Server Notifications v2 and Google Play real-time notifications, with a setup-health check that tells you whether they arrive.
 - **Identity**: anonymous IDs, `logIn`, aliases, and the four restore rules (`transfer`, `transfer_if_no_active`, `keep`, `share`).
-- **Webhooks**: fifteen event types, HMAC signatures, an `Authorization` header you choose, and retries after 5, 10, 20, 40 and 80 minutes.
+- **Webhooks**: fifteen event types, HMAC signatures, an `Authorization` header you choose, and retries after 2.5, 5, 10, 20 and 40 minutes.
 - **REST API v1 and the core of v2**: customers, subscriptions, purchases, entitlements, offerings, packages, products, apps and projects.
 - **A dashboard** with overview metrics, customers, catalog, webhooks, API keys and setup health.
 - **Response signing** in the same format the SDKs verify.
@@ -57917,7 +57917,7 @@ This post is for teams whose backend already depends on RevenueCat webhooks: a h
 ## The short answer
 
 - **Same payload.** RevenueDot sends RevenueCat's webhook format, so "handlers written for RevenueCat's webhooks work unchanged" ([RevenueDot webhooks guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md)).
-- **Same delivery rules.** Only a 200 counts, each attempt waits up to 60 seconds, and an optional `Authorization` header and an HMAC signature are available on both ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)).
+- **Same delivery rules.** Only a 200 counts, each attempt waits up to 60 seconds, failures retry after about 2.5, 5, 10, 20 and 40 minutes, and an optional `Authorization` header and an HMAC signature are available on both ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)).
 - **19 of 22 event types.** RevenueCat lists 22 types ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). RevenueDot does not send `TEMPORARY_ENTITLEMENT_GRANT`, `INVOICE_ISSUANCE` or `EXPERIMENT_EXPOSURE`.
 - **Different event IDs.** The two systems give the same purchase different `event.id` values, so deduplicating on `event.id` alone does not stop double handling during the overlap.
 - **Listen to one system at a time.** Keep RevenueCat as the source until your app update is out, log RevenueDot's events beside it, compare, then flip.
@@ -57930,6 +57930,7 @@ This post is for teams whose backend already depends on RevenueCat webhooks: a h
 | Event names | `INITIAL_PURCHASE`, `RENEWAL`, `CANCELLATION` and the rest | The same names |
 | Success | HTTP 200 only | HTTP 200 only; a 201, 204 or redirect is a failure |
 | Timeout | 60 seconds | 60 seconds |
+| Retries | Up to 5, after about 2.5, 5, 10, 20 and 40 minutes | 5, after 2.5, 5, 10, 20 and 40 minutes, then the delivery is marked failed |
 | Authorization header | Optional, set per webhook | Optional, set per webhook |
 | Signature | Optional HMAC-SHA256 in `X-RevenueCat-Webhook-Signature` | HMAC-SHA256 in `X-RevenueCat-Webhook-Signature`, on every delivery |
 | Filters | Event type, environment, app | Event type, environment, app |
@@ -57944,9 +57945,8 @@ Read this list before the switch, because each item can change what your handler
 
 1. **Three event types are never sent.** `TEMPORARY_ENTITLEMENT_GRANT` covers access given during a store outage; RevenueDot does not grant access it has not verified, and the SDK keeps access on the device instead ([offline entitlements](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/offline-entitlements.md)). `INVOICE_ISSUANCE` belongs to RevenueCat's own web billing. `EXPERIMENT_EXPOSURE` is the newest type in RevenueCat's list and is not sent by RevenueDot today; `EXPERIMENT_ENROLLMENT` is.
 2. **`SUBSCRIBER_ALIAS` is opt-in.** RevenueCat marks it as deprecated and says new projects do not receive it ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). RevenueDot sends it only to webhooks whose filter names it.
-3. **The retry schedule is longer.** RevenueCat retries up to 5 times at roughly 2.5, 5, 10, 20 and 40 minutes ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)). RevenueDot retries 5 times after 5, 10, 20, 40 and 80 minutes, then marks the delivery failed. A handler that is down for two hours still gets its events from RevenueDot.
-4. **The signature is always there.** On RevenueCat, signing is something you turn on. RevenueDot signs every delivery, so you can verify from day one. The header is `t=<unix seconds>,v1=<hex>`, where the hex is HMAC-SHA256 of `"<t>.<raw body>"` with your `whsec_` secret.
-5. **Extra types are opt-in.** RevenueDot can also send funnel and paywall events, but only to webhooks whose filter names them, so a handler written for RevenueCat's types never sees them ([webhooks guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md)).
+3. **The signature is always there.** On RevenueCat, signing is something you turn on. RevenueDot signs every delivery, so you can verify from day one. The header is `t=<unix seconds>,v1=<hex>`, where the hex is HMAC-SHA256 of `"<t>.<raw body>"` with your `whsec_` secret.
+4. **Extra types are opt-in.** RevenueDot can also send funnel and paywall events, but only to webhooks whose filter names them, so a handler written for RevenueCat's types never sees them ([webhooks guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md)).
 
 ## The safe order for the switch
 
@@ -58034,7 +58034,7 @@ Yes, if both systems send to handlers that act. Both see every store notificatio
 
 ### How does RevenueCat retry failed webhooks?
 
-RevenueCat retries up to 5 times with backoff, at roughly 2.5, 5, 10, 20 and 40 minutes, and only HTTP 200 counts as success ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)). RevenueDot also retries 5 times, after 5, 10, 20, 40 and 80 minutes.
+RevenueCat retries up to 5 times with backoff, at roughly 2.5, 5, 10, 20 and 40 minutes, and only HTTP 200 counts as success ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)). RevenueDot retries on the same schedule: 5 times, after 2.5, 5, 10, 20 and 40 minutes, then it marks the delivery failed.
 
 ### Do imported customers trigger webhooks?
 
@@ -58303,7 +58303,7 @@ x-revenuecat-webhook-signature: t=1790800914,v1=5e6c0809f9b7b24f7ae36f4744b3b048
 {"event":{"id":"66339910-3BFF-49F4-B873-D1283D673DE2","type":"INITIAL_PURCHASE","store":"TEST_STORE","environment":"SANDBOX","app_user_id":"user_1","product_id":"pro_monthly","price":9.99,"currency":"USD","entitlement_ids":["pro"],"period_type":"NORMAL","expiration_at_ms":1793392914000,"...":"..."},"api_version":"1.0"}
 ```
 
-The receiver checks `v1` against an HMAC-SHA256 of `"<t>.<raw body>"` with the webhook secret, ignores repeats of the same `event.id`, and answers 200. Only 200 counts as delivered. Anything else is retried after 5, 10, 20, 40 and 80 minutes.
+The receiver checks `v1` against an HMAC-SHA256 of `"<t>.<raw body>"` with the webhook secret, ignores repeats of the same `event.id`, and answers 200. Only 200 counts as delivered. Anything else is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 To see the rest of a subscription's life without waiting a month, simulate it:
 
@@ -60762,7 +60762,7 @@ A customer who bought while every webhook failed is not in your table yet, so al
 RevenueDot is an open-source backend for in-app purchases and subscriptions on the App Store, Google Play and the web. It sends webhooks in RevenueCat's format, so the receiver above works as written. Here is what its docs describe:
 
 - **Two kinds of proof.** Add a webhook in **Integrations → Webhooks** or with the API. It can send an `authorization_header` exactly as you typed it, and every delivery also carries an `X-RevenueCat-Webhook-Signature` header: an HMAC-SHA256 of the raw body, signed with a `whsec_...` secret that is shown once. The HMAC is the stronger check because it proves the body was not changed; read the body with `express.raw()` to verify it. The [webhooks guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md#3-verify-the-signature) has the code, and there is a [runnable receiver](https://github.com/revenuedot/examples/tree/main/backend/node-express-webhook).
-- **Clear retry rules.** Only HTTP 200 counts. Each attempt waits up to 60 seconds, and a failure is retried after 5, 10, 20, 40 and 80 minutes. The dashboard shows every attempt and your server's answer, with a Retry button.
+- **Clear retry rules.** Only HTTP 200 counts. Each attempt waits up to 60 seconds, and a failure is retried after 2.5, 5, 10, 20 and 40 minutes. The dashboard shows every attempt and your server's answer, with a Retry button.
 - **Filters.** Set `environment` to `production` or `sandbox`, or leave it empty for both, and use `app_id` for one app's events.
 - **A documented event list.** RevenueDot sends 19 of RevenueCat's 21 event types, each with its own page under [webhook events](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/README.md); every field is in [which webhook events RevenueDot sends](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md).
 - **The customer lookup.** `GET /v1/subscribers/{app_user_id}` with a secret key returns entitlements, subscriptions and one-time purchases ([SDK endpoints](https://raw.githubusercontent.com/revenuedot/docs/main/api/sdk-endpoints.md)). It creates the customer when the ID is new, so do not call it with made-up IDs. REST API v2 also lists [a customer's active entitlements](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-a-customers-active-entitlements); [authentication](https://raw.githubusercontent.com/revenuedot/docs/main/api/authentication.md) explains secret keys.

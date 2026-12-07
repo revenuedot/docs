@@ -59,7 +59,7 @@ A real answer from a local server, after a Test Store purchase, starts like this
 - **Four stores for receipts**: App Store, Mac App Store, Google Play and our own Test Store. StoreKit 2 signed transactions are verified against Apple's certificate chain. Google purchases are read from the Play Developer API and acknowledged.
 - **Store notifications**: App Store Server Notifications v2 and Google Play real-time notifications, with a setup-health check that tells you whether they arrive.
 - **Identity**: anonymous IDs, `logIn`, aliases, and the four restore rules (`transfer`, `transfer_if_no_active`, `keep`, `share`).
-- **Webhooks**: fifteen event types, HMAC signatures, an `Authorization` header you choose, and retries after 5, 10, 20, 40 and 80 minutes.
+- **Webhooks**: fifteen event types, HMAC signatures, an `Authorization` header you choose, and retries after 2.5, 5, 10, 20 and 40 minutes.
 - **REST API v1 and the core of v2**: customers, subscriptions, purchases, entitlements, offerings, packages, products, apps and projects.
 - **A dashboard** with overview metrics, customers, catalog, webhooks, API keys and setup health.
 - **Response signing** in the same format the SDKs verify.

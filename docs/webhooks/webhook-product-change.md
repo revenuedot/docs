@@ -31,7 +31,7 @@ The RevenueDot webhook event PRODUCT_CHANGE means a customer switched a subscrip
 1. For an upgrade, switch the entitlement to `new_product_id` now.
 2. For a scheduled change, keep the current product and plan the switch for the renewal.
 3. Do not treat the old product's end as a cancellation: no `CANCELLATION` or `EXPIRATION` is sent for it.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

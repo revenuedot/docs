@@ -31,7 +31,7 @@ The RevenueDot webhook event CANCELLATION means a subscription will not renew, o
 1. For an unsubscribe, keep access until `expiration_at_ms` and start your win-back flow.
 2. For `CUSTOMER_SUPPORT` with a negative price, revoke access now.
 3. Use `cancel_reason` to separate voluntary from billing-related churn.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

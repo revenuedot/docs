@@ -31,7 +31,7 @@ The RevenueDot webhook event EXPERIMENT_ENROLLMENT means a customer joined an of
 1. Store the `experiment_id` and `experiment_variant` (`a` is the control) against the customer so your analytics can split results.
 2. Do not use it to grant anything.
 3. Use a webhook set to production and all apps if you need it.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

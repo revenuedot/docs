@@ -31,7 +31,7 @@ The RevenueDot webhook event BILLING_ISSUE means a subscription's renewal paymen
 1. Keep access until `grace_period_expiration_at_ms` when it is set, otherwise follow the store's guidance for your app.
 2. Ask the customer to update their payment method.
 3. Expect `RENEWAL` if billing recovers, or `EXPIRATION` with `BILLING_ERROR` if the store gives up.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

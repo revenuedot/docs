@@ -31,7 +31,7 @@ The RevenueDot webhook event REFUND_REVERSED means the store took back a refund,
 1. Restore the access or item that the refund removed.
 2. Undo the refund in your revenue records: `price` is the money that moved back.
 3. Match it to the earlier refund by `transaction_id`.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

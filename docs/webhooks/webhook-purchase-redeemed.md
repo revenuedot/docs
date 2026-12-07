@@ -31,7 +31,7 @@ The RevenueDot webhook event PURCHASE_REDEEMED means a web purchase was redeemed
 1. Link the web purchase to the app user in your own records.
 2. Grant the entitlements the web purchase unlocks.
 3. Do not treat it as a new purchase: the purchase has its own events.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
