@@ -173,6 +173,7 @@ Use a test-mode key (`rk_test_…`), or on a server with Connect with Stripe, co
 - Test your checkout and webhook flow in Stripe test mode before directing live traffic.
 
 ## Related
+- [Next.js App Router example](https://github.com/revenuedot/examples/tree/main/web/nextjs-stripe-web-checkout): a page that opens a purchase link, shows the redemption link on its own success page, checks the entitlement on the server and verifies webhooks, tested end to end with Stripe test mode
 - [Purchase links](purchase-links.md), [Funnels](funnels.md), [Redemption links](redemption-links.md), [Web discounts](web-discounts.md), [Custom domains](custom-domains.md)
 - [Connect Stripe](stripe.md): subscriptions from your own checkout, the webhook and the event mapping
 - [Extensions: Web billing](../../api/extensions.md#web-billing)

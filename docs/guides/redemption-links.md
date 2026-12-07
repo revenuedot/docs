@@ -168,6 +168,7 @@ The fields follow RevenueCat's sample payload. `workflow_id` is the funnel id wh
 4. The app should show the entitlement, and the customer's history in the dashboard shows the purchase and `PURCHASE_REDEEMED`.
 
 ## Related
+- [Next.js App Router example](https://github.com/revenuedot/examples/tree/main/web/nextjs-stripe-web-checkout): a web checkout whose success page shows the redemption link, and `npm run redeem`, which sends the SDK's redeem request without a phone
 - [Sell on the web with Stripe](web-billing.md)
 - [Purchase links](purchase-links.md) and [Funnels](funnels.md)
 - [iOS SDK](../sdks/ios.md), [Android SDK](../sdks/android.md)
