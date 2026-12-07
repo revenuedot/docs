@@ -4054,9 +4054,10 @@ X-RevenueCat-Webhook-Signature: t=1790800914,v1=0a1552334e825926036f7efe21527800
 
 Every field of every event type, with full examples, is on [Webhook events](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md). Handlers written for RevenueCat's webhooks work unchanged: the field names and values are the same.
 
-RevenueDot sends 19 of RevenueCat's 21 event types:
+RevenueDot sends 20 of RevenueCat's 22 event types:
 - **`PURCHASE_REDEEMED`** is sent when an app redeems a web purchase with a [redemption link](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/redemption-links.md). `redeemed_from` is the anonymous web buyer, `redeemed_by` and `app_user_id` the app's user.
 - **`SUBSCRIBER_ALIAS`** is sent only to webhooks whose `event_types` names `subscriber_alias`. RevenueCat deprecated it and sends it only to older projects, so a webhook without a filter never gets it.
+- **`EXPERIMENT_EXPOSURE`** is sent the first time a customer in an [experiment](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/experiments.md#webhooks) sees a paywall, once per customer, experiment and environment. As in RevenueCat, it is opt-in: only webhooks whose `event_types` names `experiment_exposure` get it.
 - **`TEMPORARY_ENTITLEMENT_GRANT` and `INVOICE_ISSUANCE`** are never sent. RevenueDot never grants access it has not verified during a store outage (the SDK keeps access on the device instead, see [offline entitlements](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/offline-entitlements.md)), and has no billing engine that issues invoices.
 - **`FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED` and `FUNNEL_PURCHASE`** are RevenueDot's own types for [funnels](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/funnels.md). Like `SUBSCRIBER_ALIAS`, they are opt-in: only webhooks whose `event_types` names `funnel_viewed`, `funnel_step_completed` or `funnel_purchase` get them, so a handler written for RevenueCat's types never sees them.
 - **`PAYWALL_IMPRESSION`, `PAYWALL_CLOSE`, `PAYWALL_CANCEL`, `PAYWALL_EXIT_OFFER`, `PAYWALL_COMPONENT_INTERACTED`, `PAYWALL_PURCHASE_INITIATED` and `PAYWALL_PURCHASE_ERROR`** are what customers do on paywalls the SDK shows. They are opt-in too: only webhooks whose `event_types` names them get them. RevenueCat sends paywall events to analytics integrations only ([paywall integrations](https://www.revenuecat.com/docs/tools/paywalls/integrations)), so this is a RevenueDot addition. They carry the paywall, offering and session fields listed under [Integrations](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/integrations.md#paywall-events), and no price or transaction. A batch the SDK sends again is not delivered twice.
@@ -5827,9 +5828,10 @@ The customer's page in the dashboard, the customer summary (`current_offering.so
 ## Webhooks
 
 - **`EXPERIMENT_ENROLLMENT`** is sent once per customer and experiment, when the customer joins. It carries `experiment_id`, `experiment_variant` (`a` to `d`), `offering_id` (the variant offering's identifier), `experiment_enrolled_at_ms` and the `app_user_id` that asked for offerings. It is recorded as a production event with no app, so a webhook set to sandbox only, or to one app, does not get it.
+- **`EXPERIMENT_EXPOSURE`** is sent the first time a customer in a running or paused experiment sees a paywall: a `paywall_impression` the SDK reports, or a `custom_paywall_impression` your app tracks for its own paywall. It is sent once per customer, experiment and environment, and only to webhooks whose `event_types` names `experiment_exposure`, as in RevenueCat ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). It carries `experiment_id`, `experiment_variant`, `offering_id`, `exposure_source`, `paywall_id`, `placement_id` and `environment`; `iteration_id` and `iteration_number` are always null.
 - **`experiments`** is on the lifecycle events (purchases, renewals, cancellations, expirations and the rest, but not `TRANSFER` or the price-increase consent events) and on `SUBSCRIBER_ALIAS` for customers who joined an experiment: `[{ "experiment_id", "experiment_variant", "enrolled_at_ms" }]`, one entry per experiment, stopped ones included.
 
-See [Webhook events](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#experiment_enrollment).
+See [Webhook events](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#experiment_enrollment) and [EXPERIMENT_EXPOSURE](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#experiment_exposure).
 
 ## Read the results
 
@@ -9653,7 +9655,7 @@ Sources: [`apps/server/src/routes/sdk.ts`](https://github.com/revenuedot/revenue
 - **Payload:** RevenueCat's shape, `{ "api_version": "1.0", "event": { ... } }`, sent as a `POST` with JSON.
 - **Headers:** an optional `Authorization` header you configure, plus `X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>` signed with your `whsec_...` secret, and `User-Agent: RevenueDot-Webhooks/1.0`.
 - **Delivery:** only HTTP 200 counts as delivered. Failed deliveries retry after 2.5, 5, 10, 20 and 40 minutes, then stop. Each attempt times out after 60 seconds. You can retry by hand in the dashboard or the API.
-- **Event types sent today (19 of 21):** `INITIAL_PURCHASE`, `RENEWAL`, `CANCELLATION`, `UNCANCELLATION`, `NON_RENEWING_PURCHASE`, `SUBSCRIPTION_PAUSED`, `EXPIRATION`, `BILLING_ISSUE`, `PRODUCT_CHANGE`, `SUBSCRIPTION_EXTENDED`, `REFUND_REVERSED`, `TRANSFER`, `PRICE_INCREASE_CONSENT_REQUIRED`, `PRICE_INCREASE_CONSENT_APPROVED`, `VIRTUAL_CURRENCY_TRANSACTION`, `EXPERIMENT_ENROLLMENT`, `PURCHASE_REDEEMED`, `TEST`, and `SUBSCRIBER_ALIAS` to webhooks whose filter names it.
+- **Event types sent today (20 of 22):** `INITIAL_PURCHASE`, `RENEWAL`, `CANCELLATION`, `UNCANCELLATION`, `NON_RENEWING_PURCHASE`, `SUBSCRIPTION_PAUSED`, `EXPIRATION`, `BILLING_ISSUE`, `PRODUCT_CHANGE`, `SUBSCRIPTION_EXTENDED`, `REFUND_REVERSED`, `TRANSFER`, `PRICE_INCREASE_CONSENT_REQUIRED`, `PRICE_INCREASE_CONSENT_APPROVED`, `VIRTUAL_CURRENCY_TRANSACTION`, `EXPERIMENT_ENROLLMENT`, `PURCHASE_REDEEMED`, `TEST`, and `SUBSCRIBER_ALIAS` and `EXPERIMENT_EXPOSURE` to webhooks whose filter names them.
 - **RevenueDot's own types, opt-in:** `FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED` and `FUNNEL_PURCHASE` from [funnels](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/funnels.md), sent only to webhooks whose filter names them.
 - **Accepted in filters but never sent:** `TEMPORARY_ENTITLEMENT_GRANT` (RevenueDot never grants unverified access during a store outage) and `INVOICE_ISSUANCE` (RevenueCat Billing only).
 - **Refunds** arrive as `CANCELLATION` with `cancel_reason: "CUSTOMER_SUPPORT"` and a negative price.
@@ -9712,7 +9714,7 @@ One RevenueDot server answers every API below on one port. The reference is gene
 | REST API v2 | `/v2/projects/...` | secret key or dashboard session | 181 | [REST API v2](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md) |
 | RevenueDot extensions | `/v2/...`, `/auth/...`, `/oauth/...`, `/pay/...` | secret key, session or none | 300 | [Extensions](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md) |
 | RevenueDot Enterprise | `/v2/enterprise`, `/v2/organizations/...`, `/sso/...`, `/scim/v2/...` | session, SCIM token or none | 65 | [Enterprise](https://raw.githubusercontent.com/revenuedot/docs/main/api/enterprise.md) |
-| Webhooks (sent by RevenueDot) | your URL | HMAC signature | 29 event types | [Webhook events](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md) |
+| Webhooks (sent by RevenueDot) | your URL | HMAC signature | 30 event types | [Webhook events](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md) |
 
 ## Quick example
 
@@ -20274,7 +20276,7 @@ The answer includes `signing_secret` (whsec_...) once. Store it: it verifies the
 | `url` | string | yes | http(s) URL. |
 | `authorization_header` | string or null | no | Sent as the Authorization header. |
 | `environment` | `production`, `sandbox`, null | no | Null or absent: both. |
-| `event_types` | array of `initial_purchase`, `renewal`, `product_change`, `cancellation`, `billing_issue`, `non_renewing_purchase`, `uncancellation`, `transfer`, `subscription_paused`, `expiration`, `subscription_extended`, `invoice_issuance`, `temporary_entitlement_grant`, `refund_reversed`, `virtual_currency_transaction`, `test`, `experiment_enrollment`, `purchase_redeemed`, `subscriber_alias`, `price_increase_consent_required`, `price_increase_consent_approved`, `funnel_viewed`, `funnel_step_completed`, `funnel_purchase`, `paywall_impression`, `paywall_close`, `paywall_cancel`, `paywall_exit_offer`, `paywall_component_interacted`, `paywall_purchase_initiated`, `paywall_purchase_error` | no | Empty or absent: every type except the opt-in ones (`subscriber_alias`, the three RevenueDot funnel types and the seven paywall types), which are sent only when named here. |
+| `event_types` | array of `initial_purchase`, `renewal`, `product_change`, `cancellation`, `billing_issue`, `non_renewing_purchase`, `uncancellation`, `transfer`, `subscription_paused`, `expiration`, `subscription_extended`, `invoice_issuance`, `temporary_entitlement_grant`, `refund_reversed`, `virtual_currency_transaction`, `test`, `experiment_enrollment`, `experiment_exposure`, `purchase_redeemed`, `subscriber_alias`, `price_increase_consent_required`, `price_increase_consent_approved`, `funnel_viewed`, `funnel_step_completed`, `funnel_purchase`, `paywall_impression`, `paywall_close`, `paywall_cancel`, `paywall_exit_offer`, `paywall_component_interacted`, `paywall_purchase_initiated`, `paywall_purchase_error` | no | Empty or absent: every type except the opt-in ones (`subscriber_alias`, `experiment_exposure`, the three RevenueDot funnel types and the seven paywall types), which are sent only when named here. |
 | `app_id` | string or null | no | Only this app's events. |
 
 **Example request**
@@ -38390,6 +38392,7 @@ RevenueDot POSTs one JSON event per request to each matching webhook: `{ "api_ve
 | [`TRANSFER`](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#transfer) | A purchase moved to another customer because that customer restored it (transfer behaviour `transfer` or `transfer_if_no_active`). |
 | [`VIRTUAL_CURRENCY_TRANSACTION`](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#virtual_currency_transaction) | An in-app currency was credited because a purchase of a granting product was recorded (`source: in_app_purchase`), or because a rewarded ad was verified and a reward rule granted currency (`source: ad_reward`, a RevenueDot extension; `product_id` and `store` are null and `transaction_id` is the ad network's transaction id). Not sent for adjustments made through the API. |
 | [`EXPERIMENT_ENROLLMENT`](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#experiment_enrollment) | A customer joined an offering experiment: the first offerings request that enrolled them. Its `app_user_id` is the id that asked for offerings. Sent once per customer and experiment, as a production event with no app, so a webhook set to sandbox only or to one app does not get it. See [Experiments](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/experiments.md#webhooks). |
+| [`EXPERIMENT_EXPOSURE`](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#experiment_exposure) | A customer in a running or paused offering experiment saw a paywall for the first time: the SDK reported a `paywall_impression`, or a `custom_paywall_impression` the app tracks itself, no earlier than a minute before the customer enrolled. Sent once per customer, experiment and environment; `event_timestamp_ms` is when the paywall was seen. Opt-in, as in RevenueCat: sent only to webhooks whose `event_types` names `experiment_exposure`. `iteration_id` and `iteration_number` are always null, because RevenueDot experiments have no iterations. See [Experiments](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/experiments.md#webhooks). |
 | [`SUBSCRIBER_ALIAS`](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#subscriber_alias) | A new app user id joined an existing customer: `logIn` onto an anonymous customer, `logIn` that merged an anonymous customer into an existing one, Android's alias call, or a restore that merged two customers. RevenueCat deprecated this event and sends it only to older projects, so RevenueDot delivers it only to webhooks whose `event_types` filter names `subscriber_alias`; it always appears in the customer's event history. |
 | [`PURCHASE_REDEEMED`](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#purchase_redeemed) | A web purchase was redeemed in the app through a redemption link (`POST /v1/subscribers/redeem_purchase`): the anonymous customer who paid on the web was merged into the app user. Fields follow RevenueCat's sample; `app_user_id` is added so analytics tools know who it is. See [Redemption links](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/redemption-links.md). |
 | [`FUNNEL_VIEWED`](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#funnel_viewed) | RevenueDot type. A visitor opened a published funnel. Opt-in: sent only to webhooks and integrations whose `event_types` names `funnel_viewed`. `app_user_id` is null unless the page URL had `?app_user_id=`. See [Funnels](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/funnels.md). |
@@ -38404,7 +38407,7 @@ RevenueDot POSTs one JSON event per request to each matching webhook: `{ "api_ve
 | [`PAYWALL_PURCHASE_ERROR`](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#paywall_purchase_error) | A purchase started from a paywall failed. A RevenueDot addition: RevenueCat does not forward it. Opt-in: `paywall_purchase_error`. |
 | [`TEST`](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#test) | Sent by the dashboard's "Send test event" or `POST .../integrations/webhooks/{id}/test`. Shaped like a purchase, for no real customer, so it never carries `experiments`. |
 
-Accepted in a webhook's `event_types` filter but never sent, because RevenueDot never has the fact behind them: `TEMPORARY_ENTITLEMENT_GRANT` (RevenueDot never grants access it has not verified with the store; during a store outage the SDK keeps the purchase and grants access on the device from the [offline entitlement mapping](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/offline-entitlements.md)) and `INVOICE_ISSUANCE` (only RevenueCat Billing issues invoices). That makes 19 of RevenueCat's 21 event types sent. `SUBSCRIBER_ALIAS` and RevenueDot's three funnel types (`FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED`, `FUNNEL_PURCHASE`) are opt-in: they go only to webhooks whose filter names them. So are the seven paywall types the SDKs report (`PAYWALL_IMPRESSION`, `PAYWALL_CLOSE`, `PAYWALL_CANCEL`, `PAYWALL_EXIT_OFFER`, `PAYWALL_COMPONENT_INTERACTED`, `PAYWALL_PURCHASE_INITIATED`, `PAYWALL_PURCHASE_ERROR`); RevenueCat sends paywall events to analytics integrations only, not to webhooks.
+Accepted in a webhook's `event_types` filter but never sent, because RevenueDot never has the fact behind them: `TEMPORARY_ENTITLEMENT_GRANT` (RevenueDot never grants access it has not verified with the store; during a store outage the SDK keeps the purchase and grants access on the device from the [offline entitlement mapping](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/offline-entitlements.md)) and `INVOICE_ISSUANCE` (only RevenueCat Billing issues invoices). That makes 20 of RevenueCat's 22 event types sent. `SUBSCRIBER_ALIAS`, `EXPERIMENT_EXPOSURE` and RevenueDot's three funnel types (`FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED`, `FUNNEL_PURCHASE`) are opt-in: they go only to webhooks whose filter names them. So are the seven paywall types the SDKs report (`PAYWALL_IMPRESSION`, `PAYWALL_CLOSE`, `PAYWALL_CANCEL`, `PAYWALL_EXIT_OFFER`, `PAYWALL_COMPONENT_INTERACTED`, `PAYWALL_PURCHASE_INITIATED`, `PAYWALL_PURCHASE_ERROR`); RevenueCat sends paywall events to analytics integrations only, not to webhooks.
 
 ## INITIAL_PURCHASE
 
@@ -39589,6 +39592,57 @@ Example:
     "experiment_enrolled_at_ms": 1790800914012,
     "type": "EXPERIMENT_ENROLLMENT",
     "id": "0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9"
+  }
+}
+```
+
+## EXPERIMENT_EXPOSURE
+
+A customer in a running or paused offering experiment saw a paywall for the first time: the SDK reported a `paywall_impression`, or a `custom_paywall_impression` the app tracks itself, no earlier than a minute before the customer enrolled. Sent once per customer, experiment and environment; `event_timestamp_ms` is when the paywall was seen. Opt-in, as in RevenueCat: sent only to webhooks whose `event_types` names `experiment_exposure`. `iteration_id` and `iteration_number` are always null, because RevenueDot experiments have no iterations. See [Experiments](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/experiments.md#webhooks).
+
+| Field | Type | Description |
+|---|---|---|
+| `event_timestamp_ms` | integer | When the customer first saw the paywall. Epoch milliseconds. |
+| `app_user_id` | string | The app user id the SDK reported the paywall view for. |
+| `aliases` | array of string | Every app user id of the customer, or null when there are none. |
+| `original_app_user_id` | string | The customer's first app user id. |
+| `experiment_id` | string |  |
+| `experiment_variant` | `a`, `b`, `c`, `d` | `a` is the control; `b`, `c` and `d` are treatments. |
+| `offering_id` | string or null | The variant's offering identifier. |
+| `exposure_source` | `paywall_impression`, `custom_paywall_impression` | What the customer saw. RevenueCat also has `workflow`; RevenueDot has no workflows. |
+| `paywall_id` | string or null | The paywall's id, or null when the view did not carry one. |
+| `placement_id` | string or null | The placement identifier, or null when the SDK sent none. |
+| `iteration_id` | null | Always null: RevenueDot experiments have no iterations. |
+| `iteration_number` | null | Always null: RevenueDot experiments have no iterations. |
+| `environment` | `PRODUCTION`, `SANDBOX` |  |
+| `type` | string | Event type. |
+| `id` | string | A UUID derived from the project, experiment, customer and environment, so the event exists once. |
+| `app_id` | string | RevenueDot app id of the app that reported the view. Left out when there was none. |
+
+Example:
+
+```json
+{
+  "api_version": "1.0",
+  "event": {
+    "event_timestamp_ms": 1790800974012,
+    "app_user_id": "$RCAnonymousID:12345678123412341234123456789123",
+    "aliases": [
+      "$RCAnonymousID:12345678123412341234123456789123"
+    ],
+    "original_app_user_id": "$RCAnonymousID:12345678123412341234123456789123",
+    "experiment_id": "prexpca1234ab",
+    "experiment_variant": "b",
+    "offering_id": "promo",
+    "exposure_source": "paywall_impression",
+    "paywall_id": "pw_spring",
+    "placement_id": "onboarding",
+    "iteration_id": null,
+    "iteration_number": null,
+    "environment": "PRODUCTION",
+    "type": "EXPERIMENT_EXPOSURE",
+    "id": "5C0B6E43-2D1A-5F8E-9B7C-3A2E1D0F4B6C",
+    "app_id": "app1a2b3c4d"
   }
 }
 ```
@@ -47214,9 +47268,9 @@ Checked: 2026-10-03
 Source: https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/README.md
 Description: One page per RevenueDot webhook event type: when it is sent, what your server should do with it, how RevenueDot derives it from the store's data, and a webhook handler you can run.
 
-Each page below answers one webhook event in a sentence, then gives when it is sent, what your server should do, a handler you can run and the rule in RevenueDot's code that produces it (21 pages). Every field of every event, with a recorded payload, is in [which webhook events RevenueDot sends](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md).
+Each page below answers one webhook event in a sentence, then gives when it is sent, what your server should do, a handler you can run and the rule in RevenueDot's code that produces it (22 pages). Every field of every event, with a recorded payload, is in [which webhook events RevenueDot sends](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md).
 
-## The 21 event types
+## The 22 event types
 
 RevenueCat's webhook event types, the same names and fields on RevenueDot. Two are accepted in a filter but never sent.
 
@@ -47235,6 +47289,7 @@ RevenueCat's webhook event types, the same names and fields on RevenueDot. Two a
 - [What does the RevenueDot webhook event TEST mean?](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/webhook-test.md)
 - [What does the RevenueDot webhook event VIRTUAL_CURRENCY_TRANSACTION mean?](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/webhook-virtual-currency-transaction.md)
 - [What does the RevenueDot webhook event EXPERIMENT_ENROLLMENT mean?](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/webhook-experiment-enrollment.md)
+- [What does the RevenueDot webhook event EXPERIMENT_EXPOSURE mean?](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/webhook-experiment-exposure.md)
 - [What does the RevenueDot webhook event PURCHASE_REDEEMED mean?](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/webhook-purchase-redeemed.md)
 - [What does the RevenueDot webhook event SUBSCRIBER_ALIAS mean?](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/webhook-subscriber-alias.md)
 - [What does the RevenueDot webhook event PRICE_INCREASE_CONSENT_REQUIRED mean?](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/webhook-price-increase-consent-required.md)
@@ -47510,6 +47565,98 @@ console.log(handle(rawBody, header));
 - [RevenueDot server: services/events.ts (how an event is recorded and delivered)](https://github.com/revenuedot/revenuedot/blob/main/apps/server/src/services/events.ts)
 
 Checked: 2026-10-03
+
+---
+
+# What does the RevenueDot webhook event EXPERIMENT_EXPOSURE mean?
+
+Source: https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/webhook-experiment-exposure.md
+Description: EXPERIMENT_EXPOSURE is sent the first time a customer in an offering experiment sees a paywall, once per customer, experiment and environment, and only to webhooks that select it.
+
+The RevenueDot webhook event EXPERIMENT_EXPOSURE means a customer in an offering experiment saw a paywall for the first time.
+
+## Quick facts
+
+| | |
+|---|---|
+| Event | `EXPERIMENT_EXPOSURE` |
+| Where | RevenueDot webhook (`event.type`), RevenueCat's webhook format |
+| Sent to | Only webhooks whose `event_types` filter names `experiment_exposure` (opt-in, as in RevenueCat) |
+| Fields that are specific to it | `experiment_id`, `experiment_variant`, `offering_id`, `exposure_source`, `paywall_id`, `placement_id`, `iteration_id`, `iteration_number` |
+| What it means | A customer enrolled in a running or paused offering experiment viewed a paywall for the first time, so they actually saw the variant they were given. Enrollment alone only means the SDK fetched offerings; exposure means the paywall was on screen. Sent once per customer, experiment and environment, with `event_timestamp_ms` set to when the paywall was seen. |
+
+## When it is sent
+
+- The SDK reported a `paywall_impression` to `POST /v1/events` for a customer who is in a running or paused experiment.
+- Your app called the SDK's custom paywall impression tracking for its own paywall, which arrives as `custom_paywall_impression`; `exposure_source` then says `custom_paywall_impression` and `paywall_id` may be null.
+- Views from more than a minute before the customer enrolled do not count, and a stopped experiment records no new exposures.
+- Later views, and a batch the SDK sends again, add nothing: the event id is derived from the project, experiment, customer and environment.
+
+## What your server should do
+
+1. Add `experiment_exposure` to the webhook's event types: a webhook with no filter, or a filter without it, never gets it.
+2. Use exposures, not enrollments, as the denominator when you compare conversion between variants in your own analytics.
+3. Expect one sandbox and one production exposure for the same customer and experiment when they test on a sandbox build and then use the store build.
+4. Ignore `iteration_id` and `iteration_number`: they are always null because RevenueDot experiments have no iterations.
+5. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
+
+## Example
+
+```javascript
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+function verify(rawBody, header, secret, toleranceSeconds = 300) {
+  const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
+  if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
+  const expected = createHmac("sha256", secret).update(`${m[1]}.${rawBody}`).digest();
+  return timingSafeEqual(expected, Buffer.from(m[2], "hex"));
+}
+
+// Sign a sample delivery the way RevenueDot does, then handle it.
+const secret = "whsec_test_secret";
+const rawBody = JSON.stringify({ api_version: "1.0", event: {"id":"5C0B6E43-2D1A-5F8E-9B7C-3A2E1D0F4B6C","type":"EXPERIMENT_EXPOSURE","app_user_id":"user_1","experiment_id":"exp_1","experiment_variant":"b","exposure_source":"paywall_impression","paywall_id":"pw_spring","placement_id":"onboarding","environment":"PRODUCTION"} });
+const t = Math.floor(Date.now() / 1000);
+const header = `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${rawBody}`).digest("hex")}`;
+
+const seen = new Set(); // use a database table in production
+
+function handle(rawBody, header) {
+  if (!verify(rawBody, header, secret)) return "401 bad signature";
+  const { event } = JSON.parse(rawBody);
+  if (seen.has(event.id)) return "200 duplicate";
+  seen.add(event.id);
+  if (event.type !== "EXPERIMENT_EXPOSURE") return "200 ignored";
+  return "exposed " + event.app_user_id + " to " + event.experiment_id + " variant " + event.experiment_variant + " on " + event.placement_id;
+}
+
+console.log(handle(rawBody, header));
+```
+
+*Run-checked: `npm run check:snippets` runs this snippet with Node and compares its output with `variant b on onboarding` (checked 2026-12-07).*
+
+## How RevenueDot produces it
+
+`recordExperimentExposures` in `services/sdk-events.ts` records it when `POST /v1/events` brings a paywall view from an enrolled customer, and queues it only to webhooks whose filter names it (`OPT_IN_EVENT_TYPES` in `events.ts`).
+
+## Related
+
+- [What does the RevenueDot webhook event EXPERIMENT_ENROLLMENT mean?](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/webhook-experiment-enrollment.md)
+- [What does the RevenueDot webhook event SUBSCRIBER_ALIAS mean?](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/webhook-subscriber-alias.md)
+- [What does the RevenueDot webhook event TEST mean?](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/webhook-test.md)
+- [EXPERIMENT_EXPOSURE fields and an example payload](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md#experiment_exposure)
+- [Experiments guide: webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/experiments.md#webhooks)
+- [Webhooks guide: set up, verify and test](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md)
+
+## Source
+
+- [RevenueDot docs: which webhook events RevenueDot sends](https://revenuedot.app/docs/api/webhook-events)
+- [RevenueCat: webhook event types and fields (the format RevenueDot follows)](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)
+- [RevenueCat: sample webhook events](https://www.revenuecat.com/docs/integrations/webhooks/sample-events)
+- [RevenueDot core: events.ts (the event types and the opt-in list)](https://github.com/revenuedot/revenuedot/blob/main/packages/core/src/events.ts)
+- [RevenueDot server: services/sdk-events.ts (where exposures are recorded)](https://github.com/revenuedot/revenuedot/blob/main/apps/server/src/services/sdk-events.ts)
+
+Checked: 2026-12-07
 
 ---
 
@@ -48733,7 +48880,7 @@ console.log(handle(rawBody, header));
 
 ## How RevenueDot produces it
 
-The type is in `EVENT_TYPES` so a filter that names it is valid, and in `NEVER_SENT_EVENT_TYPES` so nothing produces it. That makes 19 of RevenueCat's 21 event types sent.
+The type is in `EVENT_TYPES` so a filter that names it is valid, and in `NEVER_SENT_EVENT_TYPES` so nothing produces it. That makes 20 of RevenueCat's 22 event types sent.
 
 ## Related
 
@@ -49377,7 +49524,7 @@ The list below is complete as of **2026-12-07**. Real sandbox purchases have run
     - Install lines and versions: [SDK guides](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md).
 
 ## Webhooks and events
-12. **Two event types are never sent:** `TEMPORARY_ENTITLEMENT_GRANT` and `INVOICE_ISSUANCE`, because RevenueDot never has the facts behind them. You can select them in filters. `SUBSCRIBER_ALIAS` and the funnel types (`FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED`, `FUNNEL_PURCHASE`) are sent only to webhooks whose filter names them.
+12. **Two event types are never sent:** `TEMPORARY_ENTITLEMENT_GRANT` and `INVOICE_ISSUANCE`, because RevenueDot never has the facts behind them. You can select them in filters. `SUBSCRIBER_ALIAS`, `EXPERIMENT_EXPOSURE` and the funnel types (`FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED`, `FUNNEL_PURCHASE`) are sent only to webhooks whose filter names them.
     - Workaround: none needed unless your backend relies on them. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 13. **Webhook payloads leave out `metadata`, and send `renewal_number` only on `REFUND_REVERSED`.** `experiments` is sent for customers in an offering experiment. Every other field matches RevenueCat's sample payloads.
     - Workaround: count renewals in your backend from `RENEWAL` events.
@@ -49919,7 +50066,7 @@ curl -s -X POST -H "Authorization: Bearer $SECRET_KEY" \
 3. **The app filter excludes it.** If `app_id` is set, events from other apps are skipped.
 4. **The webhook did not exist yet.** Deliveries are queued when the event happens, for the webhooks that exist then. A webhook you add later does not get older events.
 5. **No event happened.** An imported customer produces no events unless the import ran with `--emit-events`. A purchase RevenueDot has not seen, reported only by a store notification, produces nothing unless `track_new_purchases` is on. See [Why are store notifications not arriving?](https://raw.githubusercontent.com/revenuedot/docs/main/docs/help/store-notifications-not-arriving.md)
-6. **The event type is never sent, or only on request.** RevenueDot accepts `TEMPORARY_ENTITLEMENT_GRANT` and `INVOICE_ISSUANCE` in filters but never produces them, and sends `SUBSCRIBER_ALIAS` and the funnel types (`FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED`, `FUNNEL_PURCHASE`) only to webhooks whose filter names them. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
+6. **The event type is never sent, or only on request.** RevenueDot accepts `TEMPORARY_ENTITLEMENT_GRANT` and `INVOICE_ISSUANCE` in filters but never produces them, and sends `SUBSCRIBER_ALIAS`, `EXPERIMENT_EXPOSURE` and the funnel types (`FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED`, `FUNNEL_PURCHASE`) only to webhooks whose filter names them. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 
 ## Deliveries that fail
 1. **Your backend answers something other than 200.** Only 200 counts as delivered. A 201, 204 or redirect is a failure and is retried. Answer 200 as soon as you have stored the event, and do slow work afterwards.
@@ -57910,7 +58057,7 @@ RevenueCat's pricing page lists an Enterprise plan with custom pricing for high-
 Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/revenuecat-webhooks-switch-backend.md
 Description: Move off RevenueCat without rewriting your webhook handler: what stays the same, the event types that differ, a safe order for the switch, and how to avoid double-counting during the overlap.
 
-You can keep your RevenueCat webhook handler when you move to RevenueDot. RevenueDot posts the same JSON, with the same event type names and fields, the same `X-RevenueCat-Webhook-Signature` header and the same rule that only HTTP 200 counts as delivered. You add a webhook in RevenueDot, store its new signing secret, and choose which system your handler listens to during the overlap. Three of RevenueCat's 22 event types are not sent.
+You can keep your RevenueCat webhook handler when you move to RevenueDot. RevenueDot posts the same JSON, with the same event type names and fields, the same `X-RevenueCat-Webhook-Signature` header and the same rule that only HTTP 200 counts as delivered. You add a webhook in RevenueDot, store its new signing secret, and choose which system your handler listens to during the overlap. Two of RevenueCat's 22 event types are not sent.
 
 This post is for teams whose backend already depends on RevenueCat webhooks: a handler that grants access, posts to Slack, feeds a data warehouse or starts emails. That backend is often the part people fear breaking most when they leave. The post lists what stays the same, what differs, the order of steps that avoids lost or doubled events, and a handler that survives both. Every fact about RevenueCat links its source and was checked on December 7, 2026.
 
@@ -57920,7 +58067,7 @@ This post is for teams whose backend already depends on RevenueCat webhooks: a h
 
 - **Same payload.** RevenueDot sends RevenueCat's webhook format, so "handlers written for RevenueCat's webhooks work unchanged" ([RevenueDot webhooks guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md)).
 - **Same delivery rules.** Only a 200 counts, each attempt waits up to 60 seconds, failures retry after about 2.5, 5, 10, 20 and 40 minutes, and an optional `Authorization` header and an HMAC signature are available on both ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)).
-- **19 of 22 event types.** RevenueCat lists 22 types ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). RevenueDot does not send `TEMPORARY_ENTITLEMENT_GRANT`, `INVOICE_ISSUANCE` or `EXPERIMENT_EXPOSURE`.
+- **20 of 22 event types.** RevenueCat lists 22 types ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). RevenueDot does not send `TEMPORARY_ENTITLEMENT_GRANT` or `INVOICE_ISSUANCE`.
 - **Different event IDs.** The two systems give the same purchase different `event.id` values, so deduplicating on `event.id` alone does not stop double handling during the overlap.
 - **Listen to one system at a time.** Keep RevenueCat as the source until your app update is out, log RevenueDot's events beside it, compare, then flip.
 
@@ -57945,7 +58092,7 @@ So the code that parses the body, reads `event.type`, finds the user with `event
 
 Read this list before the switch, because each item can change what your handler sees.
 
-1. **Three event types are never sent.** `TEMPORARY_ENTITLEMENT_GRANT` covers access given during a store outage; RevenueDot does not grant access it has not verified, and the SDK keeps access on the device instead ([offline entitlements](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/offline-entitlements.md)). `INVOICE_ISSUANCE` belongs to RevenueCat's own web billing. `EXPERIMENT_EXPOSURE` is the newest type in RevenueCat's list and is not sent by RevenueDot today; `EXPERIMENT_ENROLLMENT` is.
+1. **Two event types are never sent.** `TEMPORARY_ENTITLEMENT_GRANT` covers access given during a store outage; RevenueDot does not grant access it has not verified, and the SDK keeps access on the device instead ([offline entitlements](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/offline-entitlements.md)). `INVOICE_ISSUANCE` belongs to RevenueCat's own web billing. `EXPERIMENT_EXPOSURE`, the newest type in RevenueCat's list, is sent, and like RevenueCat only to webhooks that name it.
 2. **`SUBSCRIBER_ALIAS` is opt-in.** RevenueCat marks it as deprecated and says new projects do not receive it ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). RevenueDot sends it only to webhooks whose filter names it.
 3. **The signature is always there.** On RevenueCat, signing is something you turn on. RevenueDot signs every delivery, so you can verify from day one. The header is `t=<unix seconds>,v1=<hex>`, where the hex is HMAC-SHA256 of `"<t>.<raw body>"` with your `whsec_` secret.
 4. **Extra types are opt-in.** RevenueDot can also send funnel and paywall events, but only to webhooks whose filter names them, so a handler written for RevenueCat's types never sees them ([webhooks guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md)).
@@ -58028,7 +58175,7 @@ Usually not. RevenueDot sends RevenueCat's webhook format with the same event na
 
 ### Which RevenueCat webhook events does RevenueDot not send?
 
-Three of RevenueCat's 22 types: `TEMPORARY_ENTITLEMENT_GRANT`, `INVOICE_ISSUANCE` and `EXPERIMENT_EXPOSURE`. `SUBSCRIBER_ALIAS`, which RevenueCat has deprecated, is sent only to webhooks that ask for it by name ([RevenueCat event types](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)).
+Two of RevenueCat's 22 types: `TEMPORARY_ENTITLEMENT_GRANT` and `INVOICE_ISSUANCE`. `SUBSCRIBER_ALIAS`, which RevenueCat has deprecated, and `EXPERIMENT_EXPOSURE` are sent only to webhooks that ask for them by name ([RevenueCat event types](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)).
 
 ### Will I get duplicate webhooks while both systems run?
 
@@ -60766,7 +60913,7 @@ RevenueDot is an open-source backend for in-app purchases and subscriptions on t
 - **Two kinds of proof.** Add a webhook in **Integrations → Webhooks** or with the API. It can send an `authorization_header` exactly as you typed it, and every delivery also carries an `X-RevenueCat-Webhook-Signature` header: an HMAC-SHA256 of the raw body, signed with a `whsec_...` secret that is shown once. The HMAC is the stronger check because it proves the body was not changed; read the body with `express.raw()` to verify it. The [webhooks guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md#3-verify-the-signature) has the code, and there is a [runnable receiver](https://github.com/revenuedot/examples/tree/main/backend/node-express-webhook).
 - **Clear retry rules.** Only HTTP 200 counts. Each attempt waits up to 60 seconds, and a failure is retried after 2.5, 5, 10, 20 and 40 minutes. The dashboard shows every attempt and your server's answer, with a Retry button.
 - **Filters.** Set `environment` to `production` or `sandbox`, or leave it empty for both, and use `app_id` for one app's events.
-- **A documented event list.** RevenueDot sends 19 of RevenueCat's 21 event types, each with its own page under [webhook events](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/README.md); every field is in [which webhook events RevenueDot sends](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md).
+- **A documented event list.** RevenueDot sends 20 of RevenueCat's 22 event types, each with its own page under [webhook events](https://raw.githubusercontent.com/revenuedot/docs/main/docs/webhooks/README.md); every field is in [which webhook events RevenueDot sends](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md).
 - **The customer lookup.** `GET /v1/subscribers/{app_user_id}` with a secret key returns entitlements, subscriptions and one-time purchases ([SDK endpoints](https://raw.githubusercontent.com/revenuedot/docs/main/api/sdk-endpoints.md)). It creates the customer when the ID is new, so do not call it with made-up IDs. REST API v2 also lists [a customer's active entitlements](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-a-customers-active-entitlements); [authentication](https://raw.githubusercontent.com/revenuedot/docs/main/api/authentication.md) explains secret keys.
 - **Test events.** **Send test event** delivers a signed `TEST` event, and the [Test Store](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/test-store.md) creates renewals, cancellations and refunds that fire real webhooks.
 
