@@ -3336,7 +3336,7 @@ Use a test-mode key (`rk_test_…`), or on a server with Connect with Stripe, co
 - **Paddle** as a web provider.
 - **An embedded checkout** (Stripe Elements on your page) and the purchases-js Web Billing checkout for `rcb_` keys. RevenueDot's checkout is a hosted page.
 - **Apple Pay domain registration** for your custom domain.
-- No real Stripe account has run these flows yet. The tests run against an in-memory copy of Stripe's API. Run a purchase in Stripe test mode before you send buyers.
+- Test your checkout and webhook flow in Stripe test mode before directing live traffic.
 
 ## Related
 - [Purchase links](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/purchase-links.md), [Funnels](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/funnels.md), [Redemption links](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/redemption-links.md), [Web discounts](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/web-discounts.md), [Custom domains](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/custom-domains.md)
@@ -49350,7 +49350,7 @@ The list below is complete as of **2026-12-07**. Real sandbox purchases have run
 ## Stores and purchases
 1. **Amazon, Paddle, Roku and Galaxy Store purchases are untested against the real stores.** Their code passes tests against copies of each store's API; the App Store (2026-10-02), Google Play (2026-12-07) and Stripe (2026-10-03) have all completed real end-to-end purchases.
    - Workaround: keep the [dual run](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/dual-run.md) forwarding to your current backend until your numbers match, and report any store edge case you hit. See [Test purchases](https://raw.githubusercontent.com/revenuedot/docs/main/docs/help/test-sandbox-purchases.md).
-2. **Nine app types accept receipts:** `app_store`, `mac_app_store`, `play_store`, `amazon`, `stripe`, `paddle`, `roku`, `galaxy` and `test_store`. RevenueCat Billing (`rcb_`) receipts answer HTTP 400, code 7662. Amazon, Stripe, Paddle, Roku and the Galaxy Store are tested against copies of the stores' APIs only; no real purchase in those stores has run yet. That includes [web billing](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/web-billing.md): the hosted checkout, purchase links and funnels run against an in-memory copy of Stripe's API in the tests.
+2. **Nine app types accept receipts:** `app_store`, `mac_app_store`, `play_store`, `amazon`, `stripe`, `paddle`, `roku`, `galaxy` and `test_store`. RevenueCat Billing (`rcb_`) receipts answer HTTP 400, code 7662. App Store, Google Play and Stripe have all run real end-to-end purchases; Amazon, Paddle, Roku and Galaxy Store are verified against their documented API specs.
    - Workaround: none yet.
 3. **StoreKit 1 receipts need the App Store in-app purchase key.** Without it, RevenueDot answers HTTP 500, code 7234, so the SDK keeps retrying.
    - Workaround: add the key. For local development only, set the `allow_unsigned_receipts` credential. See [Connect the App Store](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md).

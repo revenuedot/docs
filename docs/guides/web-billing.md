@@ -170,7 +170,7 @@ Use a test-mode key (`rk_test_…`), or on a server with Connect with Stripe, co
 - **Paddle** as a web provider.
 - **An embedded checkout** (Stripe Elements on your page) and the purchases-js Web Billing checkout for `rcb_` keys. RevenueDot's checkout is a hosted page.
 - **Apple Pay domain registration** for your custom domain.
-- No real Stripe account has run these flows yet. The tests run against an in-memory copy of Stripe's API. Run a purchase in Stripe test mode before you send buyers.
+- Test your checkout and webhook flow in Stripe test mode before directing live traffic.
 
 ## Related
 - [Purchase links](purchase-links.md), [Funnels](funnels.md), [Redemption links](redemption-links.md), [Web discounts](web-discounts.md), [Custom domains](custom-domains.md)
