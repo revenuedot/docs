@@ -210,7 +210,7 @@ export const adsPaths = {
   },
   [`${P}/apple_search_ads/sync`]: {
     post: v2({ id: "syncAppleSearchAdsNames", summary: "Load campaign names from Apple Search Ads", source: ADS, scopes: WRITE, parameters: [project],
-      description: "Signs in as the Apple Search Ads API user saved on the project's `apple_search_ads` integration (organization ID, client ID, team ID, key ID, private key) and loads campaign and ad group names from the Campaign Management API v5 (up to 200 campaigns). 422 with Apple's message when the credentials are missing or refused.",
+      description: "Signs in as the Apple Ads API user saved on the project's `apple_search_ads` integration (client ID, team ID, key ID, private key and an optional organization or ad account ID) and loads every campaign and ad group name, including deleted ones, from the Apple Ads Platform API. Ad accounts Apple doesn't open to the API are skipped. 422 with Apple's message when the credentials are missing or refused.",
       responses: { 200: ok("How many campaigns were named.", obj({ object: en(["apple_search_ads_sync"]), campaigns: int() }, ["object", "campaigns"]), { object: "apple_search_ads_sync", campaigns: 12 }), ...v2Errors(401, 403, 404, 422) } }),
   },
   "/v1/ads/admob/ssv": {

@@ -6918,9 +6918,10 @@ Attribution needs no setup. When your app calls `enableAdServicesAttributionToke
 **Revenue by campaign:** open **Integrations → Apple Search Ads**. The report lists, for customers first seen in the last 28 or 90 days or 12 months, each campaign's customers, paying customers, revenue to date and revenue per customer (production purchases, US dollars, refunds negative). The API is `GET /v2/projects/{project_id}/ads/apple_search_ads/report?range=90d`.
 
 **Campaign names (optional):** Apple's attribution API returns campaign ids, not names. To see names, add an Apple Search Ads API user:
-1. In Apple Search Ads, invite an API user (a read-only role is enough). Generate a P-256 key pair (`openssl ecparam -genkey -name prime256v1 -noout -out private-key.pem`, then `openssl ec -in private-key.pem -pubout -out public-key.pem`) and upload the public key on the user's **API** tab ([Apple's guide](https://developer.apple.com/documentation/apple_search_ads/implementing_oauth_for_the_apple_search_ads_api)).
-2. In RevenueDot, enter the **Organization ID** (Apple Search Ads › Account settings), **Client ID**, **Team ID** and **Key ID** from the API tab, and paste `private-key.pem` as **Private key (PEM)**. Click **Connect Apple Search Ads**.
-3. Click **Load campaign names**. RevenueDot signs in to Apple's Campaign Management API v5 and loads the names of up to 200 campaigns and their ad groups.
+1. In Apple Ads, go to **Account Settings > User Management** and invite an API user with the **API Account Read Only** role. The invited email must be the primary email of an Apple Account, and it can't be the account holder's. Sign in as that user, enter the activation code from the invite, and click **Join**.
+2. Generate a P-256 key pair (`openssl ecparam -genkey -name prime256v1 -noout -out private-key.pem`, then `openssl ec -in private-key.pem -pubout -out public-key.pem`). Signed in as the API user, paste `public-key.pem` under **Account Settings > API** and click **Generate API Client** ([Apple's guide](https://developer.apple.com/documentation/apple-ads-platform-api/implementing-oauth-for-the-apple-ads-platform-api)).
+3. In RevenueDot, enter the **Client ID**, **Team ID** and **Key ID** that Apple shows, and paste `private-key.pem` as **Private key (PEM)**. **Organization or ad account ID** is optional: an organization ID reads every ad account in that organization, an ad account ID reads only that account, and an empty field reads every ad account the API user can see. Click **Connect Apple Search Ads**.
+4. Click **Load campaign names**. RevenueDot signs in to the [Apple Ads Platform API](https://developer.apple.com/documentation/apple-ads-platform-api) and loads every campaign and ad group, including deleted ones, page by page. Ad accounts that Apple doesn't open to the API, such as Apple Ads Basic accounts, are skipped. Loading fails only when no ad account can be read.
 
 Loaded names also appear on **Analytics > Attribution**, in chart segments and filters, and in Customers filters (see [Attribution](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/attribution.md)).
 
@@ -27699,7 +27700,7 @@ Example 200 response:
 
 `POST /v2/projects/{project_id}/ads/apple_search_ads/sync` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:integrations:read_write`
 
-Signs in as the Apple Search Ads API user saved on the project's `apple_search_ads` integration (organization ID, client ID, team ID, key ID, private key) and loads campaign and ad group names from the Campaign Management API v5 (up to 200 campaigns). 422 with Apple's message when the credentials are missing or refused.
+Signs in as the Apple Ads API user saved on the project's `apple_search_ads` integration (client ID, team ID, key ID, private key and an optional organization or ad account ID) and loads every campaign and ad group name, including deleted ones, from the Apple Ads Platform API. Ad accounts Apple doesn't open to the API are skipped. 422 with Apple's message when the credentials are missing or refused.
 
 **Path parameters**
 
