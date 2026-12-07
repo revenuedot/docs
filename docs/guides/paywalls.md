@@ -24,7 +24,7 @@ Open **Paywalls** in the dashboard. You can start in three ways:
 | Template | What it does | Built on |
 |---|---|---|
 | Trial timeline | Explains the free trial day by day, then two plans with yearly selected | A "how your free trial works" timeline: +23% trial starts (Blinkist) |
-| Trial reminder | Two onboarding steps you swipe through: your benefits, then the trial timeline (today, a reminder 2 days before the end, the charge day) with a "Remind me before my trial ends" switch. Two plans below, yearly selected | A timeline that offers a reminder: +23% trial starts and reminder opt-in from 6% to 74% (Blinkist); 2 pages converted 37% better than one (Superwall 2026) |
+| Trial reminder | Two onboarding steps you swipe through: your benefits, then the trial timeline (today, a reminder before the trial ends, the charge day) with a "Remind me before my trial ends" switch. Two plans below, yearly selected | A timeline that offers a reminder: +23% trial starts and reminder opt-in from 6% to 74% (Blinkist); 2 pages converted 37% better than one (Superwall 2026) |
 | Annual first | Benefits, then yearly and monthly with a savings badge | Yearly pre-selected: the yearly share of purchases went from 37% to 63% (Superwall) |
 | Feature hero | A full-width image, five benefits with icons, plans side by side | Opening on value with 3 to 5 benefit lines |
 | Free vs Pro | A short comparison table, then two plans | A simple paywall beat a long comparison chart by 111% (Superwall) |
@@ -35,7 +35,7 @@ Open **Paywalls** in the dashboard. You can start in three ways:
 | Reviews | Rating, a user count and one review, then two plans | Reviews with price anchoring: +17% revenue per user (RevenueCat) |
 | Web checkout | The button opens web checkout instead of the store sheet (iOS; see [web billing](web-billing.md#the-ios-sdks-web-checkout)) | Use it only where the store rules allow external purchases |
 
-The **Trial reminder** switch only shows or hides the reminder step. It never changes the plan or the price, because Apple rejects paywalls with a switch that adds or removes a free trial (guideline 3.1.2 of the [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)). The paywall does not tell your app how the switch was left, so your app sends the reminder: after a trial starts, ask for notification permission and schedule a local notification 2 days before the trial ends. Change the "2 days" wording in the editor if your reminder goes out on another day.
+The **Trial reminder** switch only shows or hides the reminder step. It never changes the plan or the price, because Apple rejects paywalls with a switch that adds or removes a free trial (guideline 3.1.2 of the [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)). The paywall does not tell your app how the switch was left, so your app sends the reminder: after a trial starts, ask for notification permission and schedule a local notification before the trial ends, for example 2 days before.
 
 ## Edit a paywall
 

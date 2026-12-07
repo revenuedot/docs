@@ -108,7 +108,7 @@ Adapty is a hosted growth suite and RevenueDot is an open-source backend, so eac
 | Compliance | SOC 2 Type II attestation, available under NDA ([Adapty](https://adapty.io/security-and-compliance/)) | No SOC 2 report yet |
 | Source code | SDKs on GitHub (MIT), hosted backend | Server and dashboard open source (AGPL-3.0) |
 | Client SDK | Adapty's own SDKs | The RevenueDot SDK, built from RevenueCat's open-source SDK (MIT) |
-| Paywalls and A/B tests | Flow and paywall builder with A/B testing and segmentation ([Adapty pricing](https://adapty.io/pricing/)) | Ten paywall templates, a visual editor, audiences and two-offering experiments |
+| Paywalls and A/B tests | Flow and paywall builder with A/B testing and segmentation ([Adapty pricing](https://adapty.io/pricing/)) | Eleven paywall templates, a visual editor, audiences and two-offering experiments |
 | Add-ons | Refund Saver, Ads Manager, Mail and attribution are priced separately | Refund Control and win-back are included |
 
 The [RevenueDot vs Adapty comparison](https://revenuedot.app/compare/revenuedot-vs-adapty) has the full table with sources. If you need SOC 2 Type II or deeper paywall experiments today, stay on Adapty.

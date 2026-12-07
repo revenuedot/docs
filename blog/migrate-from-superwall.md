@@ -56,7 +56,7 @@ RevenueDot builds native paywalls in the format the RevenueCat SDK renders, and 
 | Campaign with placements and audiences ([Superwall docs](https://superwall.com/docs/dashboard/dashboard-campaigns/campaigns)) | Audiences and targeting rules with placements | The rule picks an offering. Your code decides when to show it |
 | `register()` call at a placement | `offerings.currentOffering(forPlacement:)` then the paywall view | You write the "when" in your own code |
 | Percentage split between paywalls, with optional holdouts | Experiment between two offerings with a share of customers enrolled | Two variants. The docs describe no holdout group |
-| Paywall editor and gallery | Ten templates and a visual editor | Fewer templates and layouts |
+| Paywall editor and gallery | Eleven templates and a visual editor | Fewer templates and layouts |
 
 In code, a Superwall placement becomes an offering read and a view:
 
