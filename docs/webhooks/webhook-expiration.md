@@ -31,7 +31,7 @@ The RevenueDot webhook event EXPIRATION means a customer's access has ended.
 1. Remove the entitlements of the subscription.
 2. Use `expiration_reason` to choose the win-back message: a billing error needs a payment prompt.
 3. Keep the customer's data.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

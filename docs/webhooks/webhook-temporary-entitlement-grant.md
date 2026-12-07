@@ -31,7 +31,7 @@ The RevenueDot webhook event TEMPORARY_ENTITLEMENT_GRANT is never sent, because 
 1. Do not wait for this event. Your handler may keep a case for it so a RevenueCat handler still compiles.
 2. If you migrate from RevenueCat, remove any logic that depends on it, or keep it as a no-op.
 3. Use the offline entitlements guide for how access works during an outage.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

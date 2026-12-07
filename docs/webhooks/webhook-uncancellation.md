@@ -30,7 +30,7 @@ The RevenueDot webhook event UNCANCELLATION means a customer turned auto-renew b
 1. Stop any win-back message or offer for this customer.
 2. Mark the subscription as renewing again.
 3. Do not change access: it never stopped.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

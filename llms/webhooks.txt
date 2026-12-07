@@ -71,7 +71,7 @@ The RevenueDot webhook event BILLING_ISSUE means a subscription's renewal paymen
 1. Keep access until `grace_period_expiration_at_ms` when it is set, otherwise follow the store's guidance for your app.
 2. Ask the customer to update their payment method.
 3. Expect `RENEWAL` if billing recovers, or `EXPIRATION` with `BILLING_ERROR` if the store gives up.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -161,7 +161,7 @@ The RevenueDot webhook event CANCELLATION means a subscription will not renew, o
 1. For an unsubscribe, keep access until `expiration_at_ms` and start your win-back flow.
 2. For `CUSTOMER_SUPPORT` with a negative price, revoke access now.
 3. Use `cancel_reason` to separate voluntary from billing-related churn.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -251,7 +251,7 @@ The RevenueDot webhook event EXPERIMENT_ENROLLMENT means a customer joined an of
 1. Store the `experiment_id` and `experiment_variant` (`a` is the control) against the customer so your analytics can split results.
 2. Do not use it to grant anything.
 3. Use a webhook set to production and all apps if you need it.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -340,7 +340,7 @@ The RevenueDot webhook event EXPIRATION means a customer's access has ended.
 1. Remove the entitlements of the subscription.
 2. Use `expiration_reason` to choose the win-back message: a billing error needs a payment prompt.
 3. Keep the customer's data.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -429,7 +429,7 @@ The RevenueDot webhook event INITIAL_PURCHASE means a customer bought a subscrip
 1. Grant the entitlements in `entitlement_ids` until `expiration_at_ms`.
 2. Record `original_transaction_id` as the key for the whole subscription.
 3. In a trial, do not count revenue yet: `price` is the money that moved, and is 0 for a free trial.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -518,7 +518,7 @@ The RevenueDot webhook event INVOICE_ISSUANCE is never sent, because RevenueDot 
 1. Do not wait for this event.
 2. If you migrate from RevenueCat and used it, take invoices from Stripe's own webhooks instead.
 3. Keep a no-op case for it if you share a handler between both systems.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -604,7 +604,7 @@ The RevenueDot webhook event NON_RENEWING_PURCHASE means a customer made a one-t
 1. Deliver the item or grant the entitlement. For a consumable, credit it once, keyed on `transaction_id`.
 2. Count the revenue from `price`.
 3. If `expiration_at_ms` is null the entitlement is for life.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -693,7 +693,7 @@ The RevenueDot webhook event PRICE_INCREASE_CONSENT_APPROVED means a customer ac
 1. Record the new price for revenue reports and stop the reminder.
 2. Do not change access.
 3. Compare accepted and expired customers to learn the effect of the increase.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -782,7 +782,7 @@ The RevenueDot webhook event PRICE_INCREASE_CONSENT_REQUIRED means a store asked
 1. Show a message in your app that the new price needs their consent.
 2. Watch for `PRICE_INCREASE_CONSENT_APPROVED` or an `EXPIRATION`.
 3. Use `currency` and `country_code` to say which price applies.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -871,7 +871,7 @@ The RevenueDot webhook event PRODUCT_CHANGE means a customer switched a subscrip
 1. For an upgrade, switch the entitlement to `new_product_id` now.
 2. For a scheduled change, keep the current product and plan the switch for the renewal.
 3. Do not treat the old product's end as a cancellation: no `CANCELLATION` or `EXPIRATION` is sent for it.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -960,7 +960,7 @@ The RevenueDot webhook event PURCHASE_REDEEMED means a web purchase was redeemed
 1. Link the web purchase to the app user in your own records.
 2. Grant the entitlements the web purchase unlocks.
 3. Do not treat it as a new purchase: the purchase has its own events.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -1049,7 +1049,7 @@ The RevenueDot webhook event REFUND_REVERSED means the store took back a refund,
 1. Restore the access or item that the refund removed.
 2. Undo the refund in your revenue records: `price` is the money that moved back.
 3. Match it to the earlier refund by `transaction_id`.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -1138,7 +1138,7 @@ The RevenueDot webhook event RENEWAL means a subscription started a new paid per
 1. Extend the entitlements to the new `expiration_at_ms`.
 2. Count the revenue from `price`, which is the money that moved on this period.
 3. Use `is_trial_conversion` to measure trial conversion.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -1227,7 +1227,7 @@ The RevenueDot webhook event SUBSCRIBER_ALIAS means a new app user id was linked
 1. Add the new id to the customer's list of ids in your own records.
 2. Subscribe to it only if you need to follow id changes.
 3. Prefer reading `aliases` on any event, which lists every id of the customer.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -1315,7 +1315,7 @@ The RevenueDot webhook event SUBSCRIPTION_EXTENDED means a subscription's curren
 1. Extend access to the new `expiration_at_ms`.
 2. Do not count revenue: no money moved.
 3. Record why the extension was given.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -1404,7 +1404,7 @@ The RevenueDot webhook event SUBSCRIPTION_PAUSED means a Google Play subscriptio
 1. Keep access until `expiration_at_ms`.
 2. Show the resume date from `auto_resume_at_ms`.
 3. Expect a `RENEWAL` when it resumes.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -1493,7 +1493,7 @@ The RevenueDot webhook event TEMPORARY_ENTITLEMENT_GRANT is never sent, because 
 1. Do not wait for this event. Your handler may keep a case for it so a RevenueCat handler still compiles.
 2. If you migrate from RevenueCat, remove any logic that depends on it, or keep it as a no-op.
 3. Use the offline entitlements guide for how access works during an outage.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -1579,7 +1579,7 @@ The RevenueDot webhook event TEST is a sample event that RevenueDot sends only w
 1. Answer HTTP 200 and do not grant anything.
 2. Use it to check your signature verification against the real header.
 3. Look in the dashboard's delivery log if it does not arrive.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -1668,7 +1668,7 @@ The RevenueDot webhook event TRANSFER means a purchase moved from one customer t
 1. Move the entitlement in your own database from the `transferred_from` ids to the `transferred_to` ids.
 2. Do not treat it as a purchase: no money moves.
 3. Check the project's transfer behaviour if transfers surprise you.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -1756,7 +1756,7 @@ The RevenueDot webhook event UNCANCELLATION means a customer turned auto-renew b
 1. Stop any win-back message or offer for this customer.
 2. Mark the subscription as renewing again.
 3. Do not change access: it never stopped.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
@@ -1845,7 +1845,7 @@ The RevenueDot webhook event VIRTUAL_CURRENCY_TRANSACTION means a customer was c
 1. Credit the currency once, keyed on `event.id` or the transaction ID.
 2. Branch on `source` if you treat ad rewards differently from purchases.
 3. Do not treat it as revenue: the purchase has its own event.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

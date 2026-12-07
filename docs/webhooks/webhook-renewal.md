@@ -31,7 +31,7 @@ The RevenueDot webhook event RENEWAL means a subscription started a new paid per
 1. Extend the entitlements to the new `expiration_at_ms`.
 2. Count the revenue from `price`, which is the money that moved on this period.
 3. Use `is_trial_conversion` to measure trial conversion.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

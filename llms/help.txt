@@ -134,7 +134,7 @@ Yes. The importer can copy your existing public app keys, so apps already in you
 That is the design goal. Import customers and their current access, forward store notifications so RevenueCat and RevenueDot both stay current, compare them, then ship an app update with the proxy URL. See [Migrate from RevenueCat](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/README.md). The importer is not on npm yet; run it from source.
 
 ## Do webhooks look the same as RevenueCat's?
-Yes, same body shape and the same `X-RevenueCat-Webhook-Signature` style of header, with the same retry schedule of 5, 10, 20, 40 and 80 minutes ([RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks)). Some event types are accepted in filters but never sent yet. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
+Yes, same body shape and the same `X-RevenueCat-Webhook-Signature` style of header, with the same retry schedule of about 2.5, 5, 10, 20 and 40 minutes ([RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks)). Some event types are accepted in filters but never sent yet. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 
 ## Does it have a dashboard?
 Yes. On RevenueDot Cloud it is at [app.revenuedot.app/login](https://app.revenuedot.app/login). It has overview metrics, customers, catalog, webhooks, API keys and setup health.
@@ -211,7 +211,7 @@ Details: [Why are store notifications not arriving?](https://raw.githubuserconte
 | Symptom | Cause | Fix |
 |---|---|---|
 | No deliveries in the log | A filter excludes the event, or the webhook was created after it | Check `environment`, `event_types` and `app_id` |
-| Deliveries `pending` or `failed` | Your backend answered something other than 200, or took more than 60 seconds | Answer 200 fast. Retries follow after 5, 10, 20, 40 and 80 minutes |
+| Deliveries `pending` or `failed` | Your backend answered something other than 200, or took more than 60 seconds | Answer 200 fast. Retries follow after 2.5, 5, 10, 20 and 40 minutes |
 | Signature check fails | Verifying parsed JSON instead of the raw body, or using another webhook's secret | Verify the raw body with this webhook's `whsec_` secret. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md) |
 | A self-hosted server cannot reach `localhost:3000` | `localhost` is the container itself | Use `http://host.docker.internal:3000` |
 
@@ -829,8 +829,8 @@ curl -s -X POST -H "Authorization: Bearer $SECRET_KEY" \
 5. **The server cannot reach the URL.** A self-hosted container cannot reach `localhost` on your computer. Use `http://host.docker.internal:<port>` on Mac and Windows, and on Linux add `extra_hosts: ["host.docker.internal:host-gateway"]` to the service.
 
 ## Retries and timing
-- The server sends due webhooks from a background job every 30 seconds, and right after a purchase.
-- A failed attempt is retried after 5, 10, 20, 40 and 80 minutes. After that the delivery is marked `failed`. This matches RevenueCat's schedule ([RevenueCat docs](https://www.revenuecat.com/docs/integrations/webhooks)).
+- The server sends due webhooks from a background job every 30 seconds on a self-hosted server and every minute on RevenueDot Cloud, and right after a purchase.
+- A failed attempt is retried after 2.5, 5, 10, 20 and 40 minutes. After that the delivery is marked `failed`. This matches RevenueCat's schedule ([RevenueCat docs](https://www.revenuecat.com/docs/integrations/webhooks)).
 - Retry by hand from the dashboard, or with `POST /v2/projects/{project_id}/webhooks/{webhook_id}/deliveries/{delivery_id}/retry`.
 - Delivery is at least once. Deduplicate on `event.id`.
 

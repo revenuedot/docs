@@ -30,7 +30,7 @@ The RevenueDot webhook event TEST is a sample event that RevenueDot sends only w
 1. Answer HTTP 200 and do not grant anything.
 2. Use it to check your signature verification against the real header.
 3. Look in the dashboard's delivery log if it does not arrive.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

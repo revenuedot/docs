@@ -31,7 +31,7 @@ The RevenueDot webhook event SUBSCRIBER_ALIAS means a new app user id was linked
 1. Add the new id to the customer's list of ids in your own records.
 2. Subscribe to it only if you need to follow id changes.
 3. Prefer reading `aliases` on any event, which lists every id of the customer.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

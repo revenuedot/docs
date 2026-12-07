@@ -30,7 +30,7 @@ The RevenueDot webhook event SUBSCRIPTION_EXTENDED means a subscription's curren
 1. Extend access to the new `expiration_at_ms`.
 2. Do not count revenue: no money moved.
 3. Record why the extension was given.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

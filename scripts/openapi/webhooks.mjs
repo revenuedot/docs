@@ -99,7 +99,7 @@ const webhookOp = (type, description, props, example) => ({
     description,
     parameters: Object.entries(headers).map(([name, h]) => ({ name, in: "header", ...h })),
     requestBody: { required: true, content: { "application/json": { schema: props, example } } },
-    responses: { 200: { description: "Only HTTP 200 counts as delivered. Anything else, or no answer within 60 seconds, is retried after 5, 10, 20, 40 and 80 minutes." } },
+    responses: { 200: { description: "Only HTTP 200 counts as delivered. Anything else, or no answer within 60 seconds, is retried after 2.5, 5, 10, 20 and 40 minutes." } },
     "x-source": "services/events.ts",
   },
 });

@@ -31,7 +31,7 @@ The RevenueDot webhook event SUBSCRIPTION_PAUSED means a Google Play subscriptio
 1. Keep access until `expiration_at_ms`.
 2. Show the resume date from `auto_resume_at_ms`.
 3. Expect a `RENEWAL` when it resumes.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 

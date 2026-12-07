@@ -105,7 +105,7 @@ x-revenuecat-webhook-signature: t=1790800914,v1=5e6c0809f9b7b24f7ae36f4744b3b048
 {"event":{"id":"66339910-3BFF-49F4-B873-D1283D673DE2","type":"INITIAL_PURCHASE","store":"TEST_STORE","environment":"SANDBOX","app_user_id":"user_1","product_id":"pro_monthly","price":9.99,"currency":"USD","entitlement_ids":["pro"],"period_type":"NORMAL","expiration_at_ms":1793392914000,"...":"..."},"api_version":"1.0"}
 ```
 
-The receiver checks `v1` against an HMAC-SHA256 of `"<t>.<raw body>"` with the webhook secret, ignores repeats of the same `event.id`, and answers 200. Only 200 counts as delivered. Anything else is retried after 5, 10, 20, 40 and 80 minutes.
+The receiver checks `v1` against an HMAC-SHA256 of `"<t>.<raw body>"` with the webhook secret, ignores repeats of the same `event.id`, and answers 200. Only 200 counts as delivered. Anything else is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 To see the rest of a subscription's life without waiting a month, simulate it:
 

@@ -31,7 +31,7 @@ The RevenueDot webhook event PRICE_INCREASE_CONSENT_APPROVED means a customer ac
 1. Record the new price for revenue reports and stop the reminder.
 2. Do not change access.
 3. Compare accepted and expired customers to learn the effect of the increase.
-4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 5, 10, 20, 40 and 80 minutes.
+4. Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## Example
 
