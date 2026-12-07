@@ -31,6 +31,7 @@ RevenueDot POSTs one JSON event per request to each matching webhook: `{ "api_ve
 | [`TRANSFER`](#transfer) | A purchase moved to another customer because that customer restored it (transfer behaviour `transfer` or `transfer_if_no_active`). |
 | [`VIRTUAL_CURRENCY_TRANSACTION`](#virtual_currency_transaction) | An in-app currency was credited because a purchase of a granting product was recorded (`source: in_app_purchase`), or because a rewarded ad was verified and a reward rule granted currency (`source: ad_reward`, a RevenueDot extension; `product_id` and `store` are null and `transaction_id` is the ad network's transaction id). Not sent for adjustments made through the API. |
 | [`EXPERIMENT_ENROLLMENT`](#experiment_enrollment) | A customer joined an offering experiment: the first offerings request that enrolled them. Its `app_user_id` is the id that asked for offerings. Sent once per customer and experiment, as a production event with no app, so a webhook set to sandbox only or to one app does not get it. See [Experiments](../docs/guides/experiments.md#webhooks). |
+| [`EXPERIMENT_EXPOSURE`](#experiment_exposure) | A customer in a running or paused offering experiment saw a paywall for the first time: the SDK reported a `paywall_impression`, or a `custom_paywall_impression` the app tracks itself, no earlier than a minute before the customer enrolled. Sent once per customer, experiment and environment; `event_timestamp_ms` is when the paywall was seen. Opt-in, as in RevenueCat: sent only to webhooks whose `event_types` names `experiment_exposure`. `iteration_id` and `iteration_number` are always null, because RevenueDot experiments have no iterations. See [Experiments](../docs/guides/experiments.md#webhooks). |
 | [`SUBSCRIBER_ALIAS`](#subscriber_alias) | A new app user id joined an existing customer: `logIn` onto an anonymous customer, `logIn` that merged an anonymous customer into an existing one, Android's alias call, or a restore that merged two customers. RevenueCat deprecated this event and sends it only to older projects, so RevenueDot delivers it only to webhooks whose `event_types` filter names `subscriber_alias`; it always appears in the customer's event history. |
 | [`PURCHASE_REDEEMED`](#purchase_redeemed) | A web purchase was redeemed in the app through a redemption link (`POST /v1/subscribers/redeem_purchase`): the anonymous customer who paid on the web was merged into the app user. Fields follow RevenueCat's sample; `app_user_id` is added so analytics tools know who it is. See [Redemption links](../docs/guides/redemption-links.md). |
 | [`FUNNEL_VIEWED`](#funnel_viewed) | RevenueDot type. A visitor opened a published funnel. Opt-in: sent only to webhooks and integrations whose `event_types` names `funnel_viewed`. `app_user_id` is null unless the page URL had `?app_user_id=`. See [Funnels](../docs/guides/funnels.md). |
@@ -45,7 +46,7 @@ RevenueDot POSTs one JSON event per request to each matching webhook: `{ "api_ve
 | [`PAYWALL_PURCHASE_ERROR`](#paywall_purchase_error) | A purchase started from a paywall failed. A RevenueDot addition: RevenueCat does not forward it. Opt-in: `paywall_purchase_error`. |
 | [`TEST`](#test) | Sent by the dashboard's "Send test event" or `POST .../integrations/webhooks/{id}/test`. Shaped like a purchase, for no real customer, so it never carries `experiments`. |
 
-Accepted in a webhook's `event_types` filter but never sent, because RevenueDot never has the fact behind them: `TEMPORARY_ENTITLEMENT_GRANT` (RevenueDot never grants access it has not verified with the store; during a store outage the SDK keeps the purchase and grants access on the device from the [offline entitlement mapping](../docs/guides/offline-entitlements.md)) and `INVOICE_ISSUANCE` (only RevenueCat Billing issues invoices). That makes 19 of RevenueCat's 21 event types sent. `SUBSCRIBER_ALIAS` and RevenueDot's three funnel types (`FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED`, `FUNNEL_PURCHASE`) are opt-in: they go only to webhooks whose filter names them. So are the seven paywall types the SDKs report (`PAYWALL_IMPRESSION`, `PAYWALL_CLOSE`, `PAYWALL_CANCEL`, `PAYWALL_EXIT_OFFER`, `PAYWALL_COMPONENT_INTERACTED`, `PAYWALL_PURCHASE_INITIATED`, `PAYWALL_PURCHASE_ERROR`); RevenueCat sends paywall events to analytics integrations only, not to webhooks.
+Accepted in a webhook's `event_types` filter but never sent, because RevenueDot never has the fact behind them: `TEMPORARY_ENTITLEMENT_GRANT` (RevenueDot never grants access it has not verified with the store; during a store outage the SDK keeps the purchase and grants access on the device from the [offline entitlement mapping](../docs/guides/offline-entitlements.md)) and `INVOICE_ISSUANCE` (only RevenueCat Billing issues invoices). That makes 20 of RevenueCat's 22 event types sent. `SUBSCRIBER_ALIAS`, `EXPERIMENT_EXPOSURE` and RevenueDot's three funnel types (`FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED`, `FUNNEL_PURCHASE`) are opt-in: they go only to webhooks whose filter names them. So are the seven paywall types the SDKs report (`PAYWALL_IMPRESSION`, `PAYWALL_CLOSE`, `PAYWALL_CANCEL`, `PAYWALL_EXIT_OFFER`, `PAYWALL_COMPONENT_INTERACTED`, `PAYWALL_PURCHASE_INITIATED`, `PAYWALL_PURCHASE_ERROR`); RevenueCat sends paywall events to analytics integrations only, not to webhooks.
 
 ## INITIAL_PURCHASE
 
@@ -1230,6 +1231,57 @@ Example:
     "experiment_enrolled_at_ms": 1790800914012,
     "type": "EXPERIMENT_ENROLLMENT",
     "id": "0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9"
+  }
+}
+```
+
+## EXPERIMENT_EXPOSURE
+
+A customer in a running or paused offering experiment saw a paywall for the first time: the SDK reported a `paywall_impression`, or a `custom_paywall_impression` the app tracks itself, no earlier than a minute before the customer enrolled. Sent once per customer, experiment and environment; `event_timestamp_ms` is when the paywall was seen. Opt-in, as in RevenueCat: sent only to webhooks whose `event_types` names `experiment_exposure`. `iteration_id` and `iteration_number` are always null, because RevenueDot experiments have no iterations. See [Experiments](../docs/guides/experiments.md#webhooks).
+
+| Field | Type | Description |
+|---|---|---|
+| `event_timestamp_ms` | integer | When the customer first saw the paywall. Epoch milliseconds. |
+| `app_user_id` | string | The app user id the SDK reported the paywall view for. |
+| `aliases` | array of string | Every app user id of the customer, or null when there are none. |
+| `original_app_user_id` | string | The customer's first app user id. |
+| `experiment_id` | string |  |
+| `experiment_variant` | `a`, `b`, `c`, `d` | `a` is the control; `b`, `c` and `d` are treatments. |
+| `offering_id` | string or null | The variant's offering identifier. |
+| `exposure_source` | `paywall_impression`, `custom_paywall_impression` | What the customer saw. RevenueCat also has `workflow`; RevenueDot has no workflows. |
+| `paywall_id` | string or null | The paywall's id, or null when the view did not carry one. |
+| `placement_id` | string or null | The placement identifier, or null when the SDK sent none. |
+| `iteration_id` | null | Always null: RevenueDot experiments have no iterations. |
+| `iteration_number` | null | Always null: RevenueDot experiments have no iterations. |
+| `environment` | `PRODUCTION`, `SANDBOX` |  |
+| `type` | string | Event type. |
+| `id` | string | A UUID derived from the project, experiment, customer and environment, so the event exists once. |
+| `app_id` | string | RevenueDot app id of the app that reported the view. Left out when there was none. |
+
+Example:
+
+```json
+{
+  "api_version": "1.0",
+  "event": {
+    "event_timestamp_ms": 1790800974012,
+    "app_user_id": "$RCAnonymousID:12345678123412341234123456789123",
+    "aliases": [
+      "$RCAnonymousID:12345678123412341234123456789123"
+    ],
+    "original_app_user_id": "$RCAnonymousID:12345678123412341234123456789123",
+    "experiment_id": "prexpca1234ab",
+    "experiment_variant": "b",
+    "offering_id": "promo",
+    "exposure_source": "paywall_impression",
+    "paywall_id": "pw_spring",
+    "placement_id": "onboarding",
+    "iteration_id": null,
+    "iteration_number": null,
+    "environment": "PRODUCTION",
+    "type": "EXPERIMENT_EXPOSURE",
+    "id": "5C0B6E43-2D1A-5F8E-9B7C-3A2E1D0F4B6C",
+    "app_id": "app1a2b3c4d"
   }
 }
 ```

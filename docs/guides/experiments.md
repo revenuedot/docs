@@ -122,9 +122,10 @@ The customer's page in the dashboard, the customer summary (`current_offering.so
 ## Webhooks
 
 - **`EXPERIMENT_ENROLLMENT`** is sent once per customer and experiment, when the customer joins. It carries `experiment_id`, `experiment_variant` (`a` to `d`), `offering_id` (the variant offering's identifier), `experiment_enrolled_at_ms` and the `app_user_id` that asked for offerings. It is recorded as a production event with no app, so a webhook set to sandbox only, or to one app, does not get it.
+- **`EXPERIMENT_EXPOSURE`** is sent the first time a customer in a running or paused experiment sees a paywall: a `paywall_impression` the SDK reports, or a `custom_paywall_impression` your app tracks for its own paywall. It is sent once per customer, experiment and environment, and only to webhooks whose `event_types` names `experiment_exposure`, as in RevenueCat ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). It carries `experiment_id`, `experiment_variant`, `offering_id`, `exposure_source`, `paywall_id`, `placement_id` and `environment`; `iteration_id` and `iteration_number` are always null.
 - **`experiments`** is on the lifecycle events (purchases, renewals, cancellations, expirations and the rest, but not `TRANSFER` or the price-increase consent events) and on `SUBSCRIBER_ALIAS` for customers who joined an experiment: `[{ "experiment_id", "experiment_variant", "enrolled_at_ms" }]`, one entry per experiment, stopped ones included.
 
-See [Webhook events](../../api/webhook-events.md#experiment_enrollment).
+See [Webhook events](../../api/webhook-events.md#experiment_enrollment) and [EXPERIMENT_EXPOSURE](../../api/webhook-events.md#experiment_exposure).
 
 ## Read the results
 

@@ -1156,6 +1156,90 @@
    "checked": "2026-10-03"
   },
   {
+   "slug": "webhook-experiment-exposure",
+   "label": "Webhook: EXPERIMENT_EXPOSURE",
+   "event": "EXPERIMENT_EXPOSURE",
+   "title": "What does the RevenueDot webhook event EXPERIMENT_EXPOSURE mean?",
+   "description": "EXPERIMENT_EXPOSURE is sent the first time a customer in an offering experiment sees a paywall, once per customer, experiment and environment, and only to webhooks that select it.",
+   "answer": "The RevenueDot webhook event EXPERIMENT_EXPOSURE means a customer in an offering experiment saw a paywall for the first time.",
+   "symbol": "`EXPERIMENT_EXPOSURE`",
+   "api": "RevenueDot webhook (`event.type`), RevenueCat's webhook format",
+   "facts": [
+    [
+     "Sent to",
+     "Only webhooks whose `event_types` filter names `experiment_exposure` (opt-in, as in RevenueCat)"
+    ],
+    [
+     "Fields that are specific to it",
+     "`experiment_id`, `experiment_variant`, `offering_id`, `exposure_source`, `paywall_id`, `placement_id`, `iteration_id`, `iteration_number`"
+    ]
+   ],
+   "definitionLabel": "What it means",
+   "definition": "A customer enrolled in a running or paused offering experiment viewed a paywall for the first time, so they actually saw the variant they were given. Enrollment alone only means the SDK fetched offerings; exposure means the paywall was on screen. Sent once per customer, experiment and environment, with `event_timestamp_ms` set to when the paywall was seen.",
+   "causes": [
+    "The SDK reported a `paywall_impression` to `POST /v1/events` for a customer who is in a running or paused experiment.",
+    "Your app called the SDK's custom paywall impression tracking for its own paywall, which arrives as `custom_paywall_impression`; `exposure_source` then says `custom_paywall_impression` and `paywall_id` may be null.",
+    "Views from more than a minute before the customer enrolled do not count, and a stopped experiment records no new exposures.",
+    "Later views, and a batch the SDK sends again, add nothing: the event id is derived from the project, experiment, customer and environment."
+   ],
+   "fixes": [
+    "Add `experiment_exposure` to the webhook's event types: a webhook with no filter, or a filter without it, never gets it.",
+    "Use exposures, not enrollments, as the denominator when you compare conversion between variants in your own analytics.",
+    "Expect one sandbox and one production exposure for the same customer and experiment when they test on a sandbox build and then use the store build.",
+    "Ignore `iteration_id` and `iteration_number`: they are always null because RevenueDot experiments have no iterations.",
+    "Deduplicate on `event.id`: deliveries can repeat, because anything but HTTP 200 is retried after about 2.5, 5, 10, 20 and 40 minutes."
+   ],
+   "snippet": {
+    "lang": "javascript",
+    "check": "node",
+    "expect": "variant b on onboarding",
+    "code": "import { createHmac, timingSafeEqual } from \"node:crypto\";\n\n// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\">\nfunction verify(rawBody, header, secret, toleranceSeconds = 300) {\n  const m = /^t=(\\d+),v1=([0-9a-f]{64})$/.exec(header ?? \"\");\n  if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;\n  const expected = createHmac(\"sha256\", secret).update(`${m[1]}.${rawBody}`).digest();\n  return timingSafeEqual(expected, Buffer.from(m[2], \"hex\"));\n}\n\n// Sign a sample delivery the way RevenueDot does, then handle it.\nconst secret = \"whsec_test_secret\";\nconst rawBody = JSON.stringify({ api_version: \"1.0\", event: {\"id\":\"5C0B6E43-2D1A-5F8E-9B7C-3A2E1D0F4B6C\",\"type\":\"EXPERIMENT_EXPOSURE\",\"app_user_id\":\"user_1\",\"experiment_id\":\"exp_1\",\"experiment_variant\":\"b\",\"exposure_source\":\"paywall_impression\",\"paywall_id\":\"pw_spring\",\"placement_id\":\"onboarding\",\"environment\":\"PRODUCTION\"} });\nconst t = Math.floor(Date.now() / 1000);\nconst header = `t=${t},v1=${createHmac(\"sha256\", secret).update(`${t}.${rawBody}`).digest(\"hex\")}`;\n\nconst seen = new Set(); // use a database table in production\n\nfunction handle(rawBody, header) {\n  if (!verify(rawBody, header, secret)) return \"401 bad signature\";\n  const { event } = JSON.parse(rawBody);\n  if (seen.has(event.id)) return \"200 duplicate\";\n  seen.add(event.id);\n  if (event.type !== \"EXPERIMENT_EXPOSURE\") return \"200 ignored\";\n  return \"exposed \" + event.app_user_id + \" to \" + event.experiment_id + \" variant \" + event.experiment_variant + \" on \" + event.placement_id;\n}\n\nconsole.log(handle(rawBody, header));"
+   },
+   "mapping": "`recordExperimentExposures` in `services/sdk-events.ts` records it when `POST /v1/events` brings a paywall view from an enrolled customer, and queues it only to webhooks whose filter names it (`OPT_IN_EVENT_TYPES` in `events.ts`).",
+   "related": [
+    "webhook-experiment-enrollment",
+    "webhook-subscriber-alias",
+    "webhook-test"
+   ],
+   "links": [
+    {
+     "label": "EXPERIMENT_EXPOSURE fields and an example payload",
+     "url": "../../api/webhook-events.md#experiment_exposure"
+    },
+    {
+     "label": "Experiments guide: webhooks",
+     "url": "../guides/experiments.md#webhooks"
+    },
+    {
+     "label": "Webhooks guide: set up, verify and test",
+     "url": "../guides/webhooks.md"
+    }
+   ],
+   "sources": [
+    {
+     "label": "RevenueDot docs: which webhook events RevenueDot sends",
+     "url": "https://revenuedot.app/docs/api/webhook-events"
+    },
+    {
+     "label": "RevenueCat: webhook event types and fields (the format RevenueDot follows)",
+     "url": "https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields"
+    },
+    {
+     "label": "RevenueCat: sample webhook events",
+     "url": "https://www.revenuecat.com/docs/integrations/webhooks/sample-events"
+    },
+    {
+     "label": "RevenueDot core: events.ts (the event types and the opt-in list)",
+     "url": "https://github.com/revenuedot/revenuedot/blob/main/packages/core/src/events.ts"
+    },
+    {
+     "label": "RevenueDot server: services/sdk-events.ts (where exposures are recorded)",
+     "url": "https://github.com/revenuedot/revenuedot/blob/main/apps/server/src/services/sdk-events.ts"
+    }
+   ],
+   "checked": "2026-12-07"
+  },
+  {
    "slug": "webhook-purchase-redeemed",
    "label": "Webhook: PURCHASE_REDEEMED",
    "event": "PURCHASE_REDEEMED",
@@ -1506,7 +1590,7 @@
     "expect": "no-op",
     "code": "import { createHmac, timingSafeEqual } from \"node:crypto\";\n\n// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\">\nfunction verify(rawBody, header, secret, toleranceSeconds = 300) {\n  const m = /^t=(\\d+),v1=([0-9a-f]{64})$/.exec(header ?? \"\");\n  if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;\n  const expected = createHmac(\"sha256\", secret).update(`${m[1]}.${rawBody}`).digest();\n  return timingSafeEqual(expected, Buffer.from(m[2], \"hex\"));\n}\n\n// Sign a sample delivery the way RevenueDot does, then handle it.\nconst secret = \"whsec_test_secret\";\nconst rawBody = JSON.stringify({ api_version: \"1.0\", event: {\"id\":\"66339910-3BFF-49F4-B873-D1283D673DE2\",\"type\":\"TEMPORARY_ENTITLEMENT_GRANT\",\"app_user_id\":\"user_1\",\"product_id\":\"pro_monthly\"} });\nconst t = Math.floor(Date.now() / 1000);\nconst header = `t=${t},v1=${createHmac(\"sha256\", secret).update(`${t}.${rawBody}`).digest(\"hex\")}`;\n\nconst seen = new Set(); // use a database table in production\n\nfunction handle(rawBody, header) {\n  if (!verify(rawBody, header, secret)) return \"401 bad signature\";\n  const { event } = JSON.parse(rawBody);\n  if (seen.has(event.id)) return \"200 duplicate\";\n  seen.add(event.id);\n  if (event.type !== \"TEMPORARY_ENTITLEMENT_GRANT\") return \"200 ignored\";\n  return \"no-op, RevenueDot never sends this\";\n}\n\nconsole.log(handle(rawBody, header));"
    },
-   "mapping": "The type is in `EVENT_TYPES` so a filter that names it is valid, and in `NEVER_SENT_EVENT_TYPES` so nothing produces it. That makes 19 of RevenueCat's 21 event types sent.",
+   "mapping": "The type is in `EVENT_TYPES` so a filter that names it is valid, and in `NEVER_SENT_EVENT_TYPES` so nothing produces it. That makes 20 of RevenueCat's 22 event types sent.",
    "related": [
     "webhook-invoice-issuance",
     "webhook-initial-purchase",
