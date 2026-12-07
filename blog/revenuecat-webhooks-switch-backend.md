@@ -8,7 +8,7 @@ image: /blog/assets/revenuecat-webhooks-switch-backend/cover.svg
 
 # Keep your RevenueCat webhooks when you switch
 
-You can keep your RevenueCat webhook handler when you move to RevenueDot. RevenueDot posts the same JSON, with the same event type names and fields, the same `X-RevenueCat-Webhook-Signature` header and the same rule that only HTTP 200 counts as delivered. You add a webhook in RevenueDot, store its new signing secret, and choose which system your handler listens to during the overlap. Three of RevenueCat's 22 event types are not sent.
+You can keep your RevenueCat webhook handler when you move to RevenueDot. RevenueDot posts the same JSON, with the same event type names and fields, the same `X-RevenueCat-Webhook-Signature` header and the same rule that only HTTP 200 counts as delivered. You add a webhook in RevenueDot, store its new signing secret, and choose which system your handler listens to during the overlap. Two of RevenueCat's 22 event types are not sent.
 
 This post is for teams whose backend already depends on RevenueCat webhooks: a handler that grants access, posts to Slack, feeds a data warehouse or starts emails. That backend is often the part people fear breaking most when they leave. The post lists what stays the same, what differs, the order of steps that avoids lost or doubled events, and a handler that survives both. Every fact about RevenueCat links its source and was checked on December 7, 2026.
 
@@ -18,7 +18,7 @@ This post is for teams whose backend already depends on RevenueCat webhooks: a h
 
 - **Same payload.** RevenueDot sends RevenueCat's webhook format, so "handlers written for RevenueCat's webhooks work unchanged" ([RevenueDot webhooks guide](../docs/guides/webhooks.md)).
 - **Same delivery rules.** Only a 200 counts, each attempt waits up to 60 seconds, failures retry after about 2.5, 5, 10, 20 and 40 minutes, and an optional `Authorization` header and an HMAC signature are available on both ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks)).
-- **19 of 22 event types.** RevenueCat lists 22 types ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). RevenueDot does not send `TEMPORARY_ENTITLEMENT_GRANT`, `INVOICE_ISSUANCE` or `EXPERIMENT_EXPOSURE`.
+- **20 of 22 event types.** RevenueCat lists 22 types ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). RevenueDot does not send `TEMPORARY_ENTITLEMENT_GRANT` or `INVOICE_ISSUANCE`.
 - **Different event IDs.** The two systems give the same purchase different `event.id` values, so deduplicating on `event.id` alone does not stop double handling during the overlap.
 - **Listen to one system at a time.** Keep RevenueCat as the source until your app update is out, log RevenueDot's events beside it, compare, then flip.
 
@@ -43,7 +43,7 @@ So the code that parses the body, reads `event.type`, finds the user with `event
 
 Read this list before the switch, because each item can change what your handler sees.
 
-1. **Three event types are never sent.** `TEMPORARY_ENTITLEMENT_GRANT` covers access given during a store outage; RevenueDot does not grant access it has not verified, and the SDK keeps access on the device instead ([offline entitlements](../docs/guides/offline-entitlements.md)). `INVOICE_ISSUANCE` belongs to RevenueCat's own web billing. `EXPERIMENT_EXPOSURE` is the newest type in RevenueCat's list and is not sent by RevenueDot today; `EXPERIMENT_ENROLLMENT` is.
+1. **Two event types are never sent.** `TEMPORARY_ENTITLEMENT_GRANT` covers access given during a store outage; RevenueDot does not grant access it has not verified, and the SDK keeps access on the device instead ([offline entitlements](../docs/guides/offline-entitlements.md)). `INVOICE_ISSUANCE` belongs to RevenueCat's own web billing. `EXPERIMENT_EXPOSURE`, the newest type in RevenueCat's list, is sent, and like RevenueCat only to webhooks that name it.
 2. **`SUBSCRIBER_ALIAS` is opt-in.** RevenueCat marks it as deprecated and says new projects do not receive it ([RevenueCat](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)). RevenueDot sends it only to webhooks whose filter names it.
 3. **The signature is always there.** On RevenueCat, signing is something you turn on. RevenueDot signs every delivery, so you can verify from day one. The header is `t=<unix seconds>,v1=<hex>`, where the hex is HMAC-SHA256 of `"<t>.<raw body>"` with your `whsec_` secret.
 4. **Extra types are opt-in.** RevenueDot can also send funnel and paywall events, but only to webhooks whose filter names them, so a handler written for RevenueCat's types never sees them ([webhooks guide](../docs/guides/webhooks.md)).
@@ -126,7 +126,7 @@ Usually not. RevenueDot sends RevenueCat's webhook format with the same event na
 
 ### Which RevenueCat webhook events does RevenueDot not send?
 
-Three of RevenueCat's 22 types: `TEMPORARY_ENTITLEMENT_GRANT`, `INVOICE_ISSUANCE` and `EXPERIMENT_EXPOSURE`. `SUBSCRIBER_ALIAS`, which RevenueCat has deprecated, is sent only to webhooks that ask for it by name ([RevenueCat event types](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)).
+Two of RevenueCat's 22 types: `TEMPORARY_ENTITLEMENT_GRANT` and `INVOICE_ISSUANCE`. `SUBSCRIBER_ALIAS`, which RevenueCat has deprecated, and `EXPERIMENT_EXPOSURE` are sent only to webhooks that ask for them by name ([RevenueCat event types](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)).
 
 ### Will I get duplicate webhooks while both systems run?
 

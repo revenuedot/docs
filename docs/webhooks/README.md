@@ -8,9 +8,9 @@ label: "All webhook event pages"
 
 # What do RevenueDot webhook events mean?
 
-Each page below answers one webhook event in a sentence, then gives when it is sent, what your server should do, a handler you can run and the rule in RevenueDot's code that produces it (21 pages). Every field of every event, with a recorded payload, is in [which webhook events RevenueDot sends](../../api/webhook-events.md).
+Each page below answers one webhook event in a sentence, then gives when it is sent, what your server should do, a handler you can run and the rule in RevenueDot's code that produces it (22 pages). Every field of every event, with a recorded payload, is in [which webhook events RevenueDot sends](../../api/webhook-events.md).
 
-## The 21 event types
+## The 22 event types
 
 RevenueCat's webhook event types, the same names and fields on RevenueDot. Two are accepted in a filter but never sent.
 
@@ -29,6 +29,7 @@ RevenueCat's webhook event types, the same names and fields on RevenueDot. Two a
 - [What does the RevenueDot webhook event TEST mean?](webhook-test.md)
 - [What does the RevenueDot webhook event VIRTUAL_CURRENCY_TRANSACTION mean?](webhook-virtual-currency-transaction.md)
 - [What does the RevenueDot webhook event EXPERIMENT_ENROLLMENT mean?](webhook-experiment-enrollment.md)
+- [What does the RevenueDot webhook event EXPERIMENT_EXPOSURE mean?](webhook-experiment-exposure.md)
 - [What does the RevenueDot webhook event PURCHASE_REDEEMED mean?](webhook-purchase-redeemed.md)
 - [What does the RevenueDot webhook event SUBSCRIBER_ALIAS mean?](webhook-subscriber-alias.md)
 - [What does the RevenueDot webhook event PRICE_INCREASE_CONSENT_REQUIRED mean?](webhook-price-increase-consent-required.md)

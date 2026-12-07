@@ -57,7 +57,7 @@ export const KINDS = [
       intro: (n) => `Each page below answers one webhook event in a sentence, then gives when it is sent, what your server should do, a handler you can run and the rule in RevenueDot's code that produces it (${n} pages). Every field of every event, with a recorded payload, is in [which webhook events RevenueDot sends](../../api/webhook-events.md).`,
     },
     sets: [
-      { id: "revenuedot", heading: "The 21 event types", blurb: "RevenueCat's webhook event types, the same names and fields on RevenueDot. Two are accepted in a filter but never sent." },
+      { id: "revenuedot", heading: "The 22 event types", blurb: "RevenueCat's webhook event types, the same names and fields on RevenueDot. Two are accepted in a filter but never sent." },
     ],
   },
 ];

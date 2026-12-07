@@ -70,7 +70,7 @@ console.log(handle(rawBody, header));
 
 ## How RevenueDot produces it
 
-The type is in `EVENT_TYPES` so a filter that names it is valid, and in `NEVER_SENT_EVENT_TYPES` so nothing produces it. That makes 19 of RevenueCat's 21 event types sent.
+The type is in `EVENT_TYPES` so a filter that names it is valid, and in `NEVER_SENT_EVENT_TYPES` so nothing produces it. That makes 20 of RevenueCat's 22 event types sent.
 
 ## Related
 

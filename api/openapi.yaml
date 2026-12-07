@@ -8842,6 +8842,7 @@ paths:
                       - virtual_currency_transaction
                       - test
                       - experiment_enrollment
+                      - experiment_exposure
                       - purchase_redeemed
                       - subscriber_alias
                       - price_increase_consent_required
@@ -8856,7 +8857,7 @@ paths:
                       - paywall_component_interacted
                       - paywall_purchase_initiated
                       - paywall_purchase_error
-                  description: "Empty or absent: every type except the opt-in ones (`subscriber_alias`, the three RevenueDot funnel types and the seven paywall types), which are sent only when named here."
+                  description: "Empty or absent: every type except the opt-in ones (`subscriber_alias`, `experiment_exposure`, the three RevenueDot funnel types and the seven paywall types), which are sent only when named here."
                 app_id:
                   type:
                     - string
@@ -60968,6 +60969,150 @@ webhooks:
                 experiment_enrolled_at_ms: 1790800914012
                 type: EXPERIMENT_ENROLLMENT
                 id: 0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9
+      responses:
+        "200":
+          description: Only HTTP 200 counts as delivered. Anything else, or no answer within 60 seconds, is retried after 2.5, 5, 10, 20 and 40 minutes.
+      x-source: services/events.ts
+  EXPERIMENT_EXPOSURE:
+    post:
+      operationId: webhookExperimentExposure
+      tags:
+        - Webhook events
+      summary: EXPERIMENT_EXPOSURE
+      description: "A customer in a running or paused offering experiment saw a paywall for the first time: the SDK reported a `paywall_impression`, or a `custom_paywall_impression` the app tracks itself, no earlier than a minute before the customer enrolled. Sent once per customer, experiment and environment; `event_timestamp_ms` is when the paywall was seen. Opt-in, as in RevenueCat: sent only to webhooks whose `event_types` names `experiment_exposure`. `iteration_id` and `iteration_number` are always null, because RevenueDot experiments have no iterations. See [Experiments](../docs/guides/experiments.md#webhooks)."
+      parameters:
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: Authorization
+          in: header
+          required: false
+          schema:
+            type: string
+          description: The webhook's `authorization_header`, verbatim, when you set one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - api_version
+                - event
+              properties:
+                api_version:
+                  type: string
+                  const: "1.0"
+                event:
+                  type: object
+                  properties:
+                    event_timestamp_ms:
+                      type: integer
+                      description: When the customer first saw the paywall. Epoch milliseconds.
+                    app_user_id:
+                      type: string
+                      description: The app user id the SDK reported the paywall view for.
+                    aliases:
+                      type:
+                        - array
+                        - "null"
+                      items:
+                        type: string
+                      description: Every app user id of the customer, or null when there are none.
+                    original_app_user_id:
+                      type: string
+                      description: The customer's first app user id.
+                    experiment_id:
+                      type: string
+                    experiment_variant:
+                      type: string
+                      enum:
+                        - a
+                        - b
+                        - c
+                        - d
+                      description: "`a` is the control; `b`, `c` and `d` are treatments."
+                    offering_id:
+                      type:
+                        - string
+                        - "null"
+                      description: The variant's offering identifier.
+                    exposure_source:
+                      type: string
+                      enum:
+                        - paywall_impression
+                        - custom_paywall_impression
+                      description: What the customer saw. RevenueCat also has `workflow`; RevenueDot has no workflows.
+                    paywall_id:
+                      type:
+                        - string
+                        - "null"
+                      description: The paywall's id, or null when the view did not carry one.
+                    placement_id:
+                      type:
+                        - string
+                        - "null"
+                      description: The placement identifier, or null when the SDK sent none.
+                    iteration_id:
+                      type: "null"
+                      description: "Always null: RevenueDot experiments have no iterations."
+                    iteration_number:
+                      type: "null"
+                      description: "Always null: RevenueDot experiments have no iterations."
+                    environment:
+                      type: string
+                      enum:
+                        - PRODUCTION
+                        - SANDBOX
+                    type:
+                      type: string
+                      description: Event type.
+                    id:
+                      type: string
+                      description: A UUID derived from the project, experiment, customer and environment, so the event exists once.
+                    app_id:
+                      type: string
+                      description: RevenueDot app id of the app that reported the view. Left out when there was none.
+                  required:
+                    - event_timestamp_ms
+                    - app_user_id
+                    - aliases
+                    - original_app_user_id
+                    - experiment_id
+                    - experiment_variant
+                    - offering_id
+                    - exposure_source
+                    - paywall_id
+                    - placement_id
+                    - iteration_id
+                    - iteration_number
+                    - environment
+                    - type
+                    - id
+            example:
+              api_version: "1.0"
+              event:
+                event_timestamp_ms: 1790800974012
+                app_user_id: $RCAnonymousID:12345678123412341234123456789123
+                aliases:
+                  - $RCAnonymousID:12345678123412341234123456789123
+                original_app_user_id: $RCAnonymousID:12345678123412341234123456789123
+                experiment_id: prexpca1234ab
+                experiment_variant: b
+                offering_id: promo
+                exposure_source: paywall_impression
+                paywall_id: pw_spring
+                placement_id: onboarding
+                iteration_id: null
+                iteration_number: null
+                environment: PRODUCTION
+                type: EXPERIMENT_EXPOSURE
+                id: 5C0B6E43-2D1A-5F8E-9B7C-3A2E1D0F4B6C
+                app_id: app1a2b3c4d
       responses:
         "200":
           description: Only HTTP 200 counts as delivered. Anything else, or no answer within 60 seconds, is retried after 2.5, 5, 10, 20 and 40 minutes.
