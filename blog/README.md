@@ -9,6 +9,11 @@ author: RevenueDot team
 
 Posts from the team building RevenueDot, an open-source (AGPL-3.0) backend for in-app purchases and subscriptions that works with the RevenueCat SDK, free to start on [RevenueDot Cloud](https://app.revenuedot.app/signup). Newest first.
 
+## 2026-12-07
+- [Let users cancel subscriptions in your app](let-users-cancel-subscription-in-app.md): a Manage subscription button on both stores, Apple's in-app sheet, Google Play's deep link and server-side cancel, React Native and Flutter code, why not to depend on `managementURL`, and what to show after a cancellation.
+- [Give users free premium access](give-users-free-premium-access.md): App Store offer codes now that in-app promo codes are gone, Google Play promo codes and their limits, granting an entitlement from your server, access for reviewers and testers, and the mistakes that leak premium access.
+- [Keep your RevenueCat webhooks when you switch](revenuecat-webhooks-switch-backend.md): what stays the same in the payload and delivery, the three event types RevenueDot does not send, a safe order for the switch, and a handler that avoids double-counting during the overlap.
+
 ## 2026-11-30
 - [How to link in-app purchases to your user accounts](link-in-app-purchases-to-user-accounts.md): choosing one stable user ID, `logIn` after sign-in, Apple's `appAccountToken` and the Set App Account Token endpoint for offer codes, Google's `obfuscatedAccountId` with a hash, restore rules when two accounts claim one purchase, and how RevenueDot uses the token.
 - [App Store and Google Play fees in 2026: 15%, 30% and the new tiers](app-store-google-play-fees-2026.md): Apple's one-year rule and Small Business Program, Google's 10% plus 5% billing fee in the US, UK and EEA, worked examples for a $9.99 subscription, and where a subscription platform's fee sits.
