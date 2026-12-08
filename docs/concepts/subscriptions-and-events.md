@@ -33,7 +33,7 @@ The rules live in `packages/core/src/events.ts`.
 | Auto-renew was turned off | `CANCELLATION` with `cancel_reason` `UNSUBSCRIBE`, `BILLING_ERROR`, `PRICE_INCREASE`, `DEVELOPER_INITIATED` or `UNKNOWN` |
 | Auto-renew was turned back on | `UNCANCELLATION` |
 | The store refunded it | `CANCELLATION` with `cancel_reason: CUSTOMER_SUPPORT` and a negative price |
-| A refund was reversed | `REFUND_REVERSED` |
+| A refund was reversed | `REFUND_REVERSED` (a later refund of the same purchase is another `CANCELLATION`) |
 | A renewal charge failed | `BILLING_ISSUE` (with `grace_period_expiration_at_ms`) |
 | The product changed now (upgrade), or a change is scheduled for the next renewal (downgrade, crossgrade) | `PRODUCT_CHANGE` (with `new_product_id`) |
 | The period got longer without a payment (App Store extension, Google Play deferral) | `SUBSCRIPTION_EXTENDED` |
@@ -44,6 +44,8 @@ The rules live in `packages/core/src/events.ts`.
 | A purchase moved to another customer on restore | `TRANSFER` |
 
 `EXPIRATION` comes from a background job, not from the store: every 30 seconds (every minute on RevenueDot Cloud) the server records `EXPIRATION` for subscriptions whose access has ended and that were not refunded. The same job sends due webhooks and, once a day per Google Play app, checks Google's voided purchases for refunds.
+
+Each change is recorded once, however many store notifications and receipts report it, and a store's older snapshot of a period never replaces a newer one (the App Store's `signedDate`, the time of Stripe's invoice). See [Webhooks](../guides/webhooks.md#4-retries-and-delivery-guarantees).
 
 Every event's payload is on [Webhook events](../../api/webhook-events.md).
 
