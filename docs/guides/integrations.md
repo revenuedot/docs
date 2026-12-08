@@ -19,7 +19,7 @@ Open **Integrations** in the dashboard, pick the tool, paste its key and click *
 For your own warehouse, a **scheduled data export** writes CSV or Parquet files of transactions, customers, subscriptions, events and paywall events, with the columns you pick, to Amazon S3, Cloudflare R2, Google Cloud Storage or Azure Blob Storage, or emails download links to members of your project. It runs every 4, 6, 8 or 12 hours, every day or every week.
 
 ## How every integration behaves
-- **Which events:** each integration gets the events webhooks get, filtered by environment (production, sandbox or both), app and event type, the same filters as [webhooks](webhooks.md), with one difference: [paywall event types](#paywall-events) in the filter are added to the other events and never narrow it. Events a tool never takes (Slack gets no expirations, Meta no cancellations) are not queued.
+- **Which events:** each integration gets the events webhooks get, filtered by environment (production, sandbox or both), app and event type, the same filters as [webhooks](webhooks.md), with one difference: [paywall event types](#paywall-events) and `experiment_exposure` in the filter are added to the other events and never narrow it. Events a tool never takes (Slack gets no expirations, Meta no cancellations) are not queued.
 - **Trials apart from purchases:** an `INITIAL_PURCHASE` with `period_type` `TRIAL` is sent as a trial start, a `RENEWAL` with `is_trial_conversion` as a trial conversion, and a `CANCELLATION` during a trial as a trial cancellation.
 - **Revenue:** US dollars, either what the customer paid (**Gross revenue**) or what is left after the store's commission and taxes (**After store commission and taxes**). Refunds are negative where the tool accepts it.
 - **Keys stay secret:** API keys and tokens are encrypted on the server and never shown again; the dashboard shows their last four characters.
@@ -47,6 +47,7 @@ For your own warehouse, a **scheduled data export** writes CSV or Parquet files 
 | Funnel viewed | `rd_funnel_viewed` (Segment, Amplitude, Mixpanel, PostHog, AppsFlyer) | | `ViewContent` |
 | Funnel step completed | `rd_funnel_step_completed` (Segment, Amplitude, Mixpanel, PostHog, AppsFlyer) | | `FunnelStepCompleted`, or `Lead` for an email step |
 | Funnel purchase | `rd_funnel_purchase` (Segment, Amplitude, Mixpanel, PostHog, AppsFlyer) | | `Purchase` |
+| Experiment exposure | `$exposure` (Amplitude only; see [Amplitude](#amplitude)) | | |
 
 The three funnel events come from RevenueDot's web [funnels](funnels.md) and are **opt-in**: add `funnel_viewed`, `funnel_step_completed` and `funnel_purchase` to the integration's event types to get them. They carry `funnel_id`, `funnel_name`, `funnel_slug`, `session_id`, `step_id`, `step_type`, `step_index`, `answer`, `product_id` and the page's `utm_*` parameters as event properties. A visitor has no app user id until they pay, unless the funnel URL had `?app_user_id=`. Meta, Google Tag Manager, Branch and AppsFlyer also take them as web events; see [Funnel events to ad networks](#funnel-events-to-ad-networks).
 
@@ -112,9 +113,10 @@ curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/integrations/partners" 
   -d '{"type":"amplitude","environment":null,"settings":{"api_key":"'"$AMPLITUDE_KEY"'","region":"us"},"event_names":{"initial_purchase":"Subscribed"}}'
 ```
 ```json
-{"object":"integration","id":"intg_8f2kq0x1m3zv7a","type":"amplitude","name":"Amplitude","enabled":true,"environment":null,"app_id":null,"event_types":[],"settings":{"region":"us"},"secrets":{"api_key":{"configured":true,"hint":"••••9f3a"},"sandbox_api_key":{"configured":false,"hint":null}},"event_names":{"initial_purchase":"Subscribed"},"status":{"last_delivered_at":null,"last_error":null,"consecutive_failures":0,"failed_deliveries_in_row":0},"created_at":1790850000000,"updated_at":1790850000000}
+{"object":"integration","id":"intg_8f2kq0x1m3zv7a","type":"amplitude","name":"Amplitude","enabled":true,"environment":null,"app_id":null,"event_types":["experiment_exposure"],"settings":{"region":"us"},"secrets":{"api_key":{"configured":true,"hint":"••••9f3a"},"sandbox_api_key":{"configured":false,"hint":null}},"event_names":{"initial_purchase":"Subscribed"},"status":{"last_delivered_at":null,"last_error":null,"consecutive_failures":0,"failed_deliveries_in_row":0},"created_at":1790850000000,"updated_at":1790850000000}
 ```
 
+- A new Amplitude integration created without `event_types` gets `["experiment_exposure"]`, so it sends [experiment exposures](#amplitude) as RevenueCat's new Amplitude integrations do. Pass `event_types` to choose yourself.
 - `settings` takes every field of the tool, secrets included. On update, a secret you leave out keeps its saved value and `null` removes it.
 - `POST .../partners/{id}` with `{"enabled":false}` pauses it; failed deliveries wait until it is on again.
 - `POST .../partners/{id}/test` sends a test event (`{"app_user_id":"user_42"}` to use that customer's attributes).
@@ -139,6 +141,8 @@ Each event is a `track` call (`event` is the event name, `properties` has revenu
 2. In RevenueDot, open **Integrations → Amplitude**, paste the key(s), pick US or EU and click **Connect Amplitude**.
 
 Events go through Amplitude's [HTTP V2 API](https://amplitude.com/docs/apis/analytics/http-v2) with `insert_id` = the event id. The user is `$amplitudeUserId` and `$amplitudeDeviceId` when your app set them, otherwise the app user id. Money events carry `revenue`, `price`, `quantity`, `productId` and `revenueType` (`purchase`, `renewal` or `refund`), so they show in Amplitude's revenue charts. Without a sandbox key, sandbox events are skipped.
+
+**Experiment exposures.** The first time a customer in an [experiment](experiments.md) sees its paywall, Amplitude gets `$exposure`, the exposure event Amplitude Experiment reads, as in [RevenueCat's Amplitude integration](https://www.revenuecat.com/docs/integrations/third-party-integrations/amplitude). There is one per customer, experiment and environment. Its event properties are `flag_key` (the experiment id), `variant` (`a` to `d`), `offering_id`, `exposure_source` (`paywall_impression` or `custom_paywall_impression`), `paywall_id`, `placement_id`, `environment`, `app_id`, `subscriber_attributes`, and `revenue`, `iteration_id` and `iteration_number`, which are always null. A new Amplitude integration has **Send experiment exposures** on, under **Which events**; untick it to stop them, or rename the event under **Event names**. Keep `rc_experiment_enrollment_event` for enrollments, so Amplitude does not count an enrollment as an exposure. Exposures recorded before you turned it on are not sent again.
 
 ## Mixpanel
 1. In Mixpanel, copy the project token from **Project settings** (and a second project's token for sandbox events). Optionally copy the **API secret** too.
