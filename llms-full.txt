@@ -4160,6 +4160,7 @@ If you set an `authorization_header`, also compare the `Authorization` header wi
 - **Timeout:** 60 seconds per attempt.
 - **Schedule:** after a failure, RevenueDot retries after 2.5, 5, 10, 20 and 40 minutes (6 attempts in all), then marks the delivery `failed`.
 - **At least once:** a delivery can arrive more than once, for example when your 200 is lost. Deduplicate on `event.id`.
+- **One event per sale.** `INITIAL_PURCHASE`, `RENEWAL` and `NON_RENEWING_PURCHASE` are recorded once per store transaction, even when a store notification and the app's receipt report the same purchase or renewal at the same moment. Each webhook gets one delivery for it.
 - **Order is not guaranteed.** Use the timestamps in the event (`event_timestamp_ms`, `purchased_at_ms`, `expiration_at_ms`), or fetch the customer's current state with `GET /v1/subscribers/{app_user_id}` when order matters.
 - **Every matching webhook gets its own delivery**, so two URLs each receive every event.
 
