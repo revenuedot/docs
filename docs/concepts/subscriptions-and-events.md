@@ -45,7 +45,7 @@ The rules live in `packages/core/src/events.ts`.
 
 `EXPIRATION` comes from a background job, not from the store: every 30 seconds (every minute on RevenueDot Cloud) the server records `EXPIRATION` for subscriptions whose access has ended and that were not refunded. The same job sends due webhooks and, once a day per Google Play app, checks Google's voided purchases for refunds.
 
-Each change is recorded once, however many store notifications and receipts report it, and a store's older snapshot of a period never replaces a newer one (the App Store's `signedDate`, the time of Stripe's invoice). See [Webhooks](../guides/webhooks.md#4-retries-and-delivery-guarantees).
+Each change is recorded once, however many store notifications and receipts report it, and a store's older snapshot of a period never replaces a newer one. The App Store's `signedDate`, the time of Stripe's invoice and the time Google Play answered RevenueDot's read decide which snapshot is newer. A StoreKit 1 receipt carries no such time, so it replaces a stored period only when it shows a later end or a later App Store transaction. See [Webhooks](../guides/webhooks.md#4-retries-and-delivery-guarantees).
 
 Every event's payload is on [Webhook events](../../api/webhook-events.md).
 
