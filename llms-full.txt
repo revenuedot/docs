@@ -9598,9 +9598,9 @@ Work through these steps in order. RevenueCat keeps running until the last secti
 # What differs between RevenueDot and RevenueCat?
 
 Source: https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/what-differs.md
-Description: Every known difference as of 2026-10-01, from failed signature checks with the stock SDK to the few SDK calls that answer with a fixed reply and the features still planned, with sources.
+Description: Every known difference as of 2026-12-14, from failed signature checks with the stock SDK to the few SDK calls that answer with a fixed reply and the features still planned, with sources.
 
-RevenueDot answers the RevenueCat SDKs, REST API v1 and v2, and webhook payloads in RevenueCat's shapes. Purchases, entitlements, offerings, paywalls, targeting and placements, experiments, Customer Center, virtual currencies and charts work the same, and the Amazon Appstore and Stripe stores, web billing and the lifecycle tools are built. The differences are: stock SDKs report failed signature checks, a few SDK calls answer with a fixed reply, two webhook event types are never sent, and a short list of features is still planned. This page lists every known difference as of 2026-10-01.
+RevenueDot answers the RevenueCat SDKs, REST API v1 and v2, and webhook payloads in RevenueCat's shapes. Purchases, entitlements, offerings, paywalls, targeting and placements, experiments, Customer Center, virtual currencies and charts work the same, and the Amazon Appstore and Stripe stores, web billing and the lifecycle tools are built. The differences are: stock SDKs report failed signature checks, a few SDK calls answer with a fixed reply, two webhook event types are never sent, and a short list of features is still planned. This page lists every known difference as of 2026-12-14.
 
 ## SDK behaviour
 **Signature checks (Trusted Entitlements)**
@@ -9632,7 +9632,7 @@ Every other SDK call does the real work, including Customer Center (configuratio
 Sources: [`apps/server/src/routes/sdk.ts`](https://github.com/revenuedot/revenuedot/blob/main/apps/server/src/routes/sdk.ts) and the [SDK endpoint inventory](https://github.com/revenuedot/revenuedot/blob/main/prd/sdk-api/PRD.md#endpoint-inventory) (55 routed calls: 32 real, 23 fixed replies).
 
 **Attribution and promotional offers work**
-- `setAttributes` and the reserved setters, `collectDeviceIdentifiers` (RevenueDot fills in `$ip` and `$deviceVersion`), the deprecated Apple Search Ads `addAttributionData` and `enableAdServicesAttributionTokenCollection` are stored as the reserved attributes, such as `$mediaSource`, `$campaign` and the `$appleAds*` ids. RevenueDot looks the AdServices token up with Apple's attribution API. Apple returns campaign ids, not names.
+- `setAttributes` and the reserved setters, `collectDeviceIdentifiers` (RevenueDot fills in `$ip` and `$deviceVersion`), the deprecated Apple Search Ads `addAttributionData` and `enableAdServicesAttributionTokenCollection` are stored as the reserved attributes, such as `$mediaSource`, `$campaign` and the `$appleAds*` ids. RevenueDot looks the AdServices token up with Apple's attribution API; connect an Apple Search Ads API user in **Integrations → Apple Search Ads** to load campaign and ad group names into Attribution charts and filters.
 - Promotional offers (`POST /v1/offers`) are signed with the App Store app's In-App Purchase key. Without the key the SDK gets code 7234 for that offer.
 - Rewarded ad verification (`generateRewardVerificationToken`, `pollRewardVerification`) works with AdMob's server-side verification callback and RevenueDot's reward rules. AppLovin MAX, ironSource and Unity Ads callbacks are not verified yet. See [Ads](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/ads.md#rewarded-ads).
 - Web purchase redemption (`redeemWebPurchase`) and the iOS paywall's web checkout (`/rcbilling/v1/hosted-checkout`) work with RevenueDot's own web checkout on your Stripe account. See [Redemption links](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/redemption-links.md) and [Sell on the web with Stripe](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/web-billing.md).
@@ -49533,9 +49533,9 @@ Details: [Why are webhooks not arriving?](https://raw.githubusercontent.com/reve
 # What are the known issues and gaps in RevenueDot?
 
 Source: https://raw.githubusercontent.com/revenuedot/docs/main/docs/help/known-issues.md
-Description: Known issues as of 2026-12-07: what does not work yet, and the workaround for each.
+Description: Known issues as of 2026-12-14: what does not work yet, and the workaround for each.
 
-The list below is complete as of **2026-12-07**. Real sandbox purchases have run end to end on physical devices for both the App Store (iPhone, 2026-10-02) and Google Play (Pixel 4a via Play internal testing, 2026-12-07), real Stripe test-mode purchases ran on 2026-10-03, and a production app has run RevenueDot beside RevenueCat since 2026-10-02. Each item has a workaround where one exists.
+The list below is complete as of **2026-12-14**. Real sandbox purchases have run end to end on physical devices for both the App Store (iPhone, 2026-10-02) and Google Play (Pixel 4a via Play internal testing, 2026-12-07), real Stripe test-mode purchases ran on 2026-10-03, and a production app has run RevenueDot beside RevenueCat since 2026-10-02. Each item has a workaround where one exists.
 
 ## Stores and purchases
 1. **Amazon, Paddle, Roku and Galaxy Store purchases are untested against the real stores.** Their code passes tests against copies of each store's API; the App Store (2026-10-02), Google Play (2026-12-07) and Stripe (2026-10-03) have all completed real end-to-end purchases.
@@ -49571,7 +49571,7 @@ The list below is complete as of **2026-12-07**. Real sandbox purchases have run
 
 ## Migration
 14. **Some RevenueCat data is not imported:** paywalls, targeting, experiments and virtual currency balances. Refunded subscriptions import as expired, because RevenueCat's API does not expose the refund. RevenueCat Billing renewals stay with RevenueCat.
-    - Workaround: recreate paywalls in code, and keep RevenueCat running for RevenueCat Billing customers.
+    - Workaround: rebuild paywalls in the visual [paywall editor](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/paywalls.md), and keep RevenueCat running for RevenueCat Billing customers.
 15. **Google purchase tokens are not in RevenueCat's API.** Imported Google subscriptions wait with the key `needs_token_refresh:<order id>` until a token arrives.
     - Workaround: pass `--google-tokens <csv>`, or let renewal notifications and one `syncPurchases()` in the app fill them in. `GET /v2/projects/{project_id}/import/status` counts what is left.
 
