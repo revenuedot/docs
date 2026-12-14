@@ -11,7 +11,7 @@ These endpoints exist only in RevenueDot. They use the same auth, errors and lis
 
 Base URL: your server, for example `http://localhost:8787` or `https://revenuedot.example.com`. The examples read `REVENUEDOT_URL`, `PUBLIC_KEY`, `SECRET_KEY` and `PROJECT_ID` from your shell.
 
-## Operations on this page (300)
+## Operations on this page (302)
 
 - **Dashboard auth**: [Whether sign-up is open](#whether-sign-up-is-open), [Create a dashboard account](#create-a-dashboard-account), [Sign in](#sign-in), [Sign out](#sign-out), [The signed-in user and their projects](#the-signed-in-user-and-their-projects), [Update account settings](#update-account-settings), [Email a password reset link](#email-a-password-reset-link), [Check a password reset link](#check-a-password-reset-link), [Set a new password from a reset link](#set-a-new-password-from-a-reset-link), [Confirm an email address](#confirm-an-email-address), [Send a new confirmation email](#send-a-new-confirmation-email), [Look up an invite](#look-up-an-invite), [Accept an invite](#accept-an-invite)
 - **Account settings**: [Finish a sign-in with a two-factor code](#finish-a-sign-in-with-a-two-factor-code), [Sign out of every session](#sign-out-of-every-session), [Change the account's email](#change-the-accounts-email), [Cancel a waiting email change](#cancel-a-waiting-email-change), [Confirm an email change](#confirm-an-email-change), [Change the password](#change-the-password), [List signed-in sessions](#list-signed-in-sessions), [Sign out one session](#sign-out-one-session), [Sign out every other session](#sign-out-every-other-session), [Start two-factor setup](#start-two-factor-setup), [Turn two-factor authentication on](#turn-two-factor-authentication-on), [Turn two-factor authentication off](#turn-two-factor-authentication-off), [Make new recovery codes](#make-new-recovery-codes), [List OAuth tokens you granted](#list-oauth-tokens-you-granted), [Revoke an OAuth token](#revoke-an-oauth-token), [List connected Stripe accounts](#list-connected-stripe-accounts), [List your projects with role and plan](#list-your-projects-with-role-and-plan), [What deleting the account would do](#what-deleting-the-account-would-do), [Delete the account](#delete-the-account), [Get notification choices](#get-notification-choices), [Open an email's unsubscribe link](#open-an-emails-unsubscribe-link), [Unsubscribe from one email](#unsubscribe-from-one-email), [Open a product email's unsubscribe link](#open-a-product-emails-unsubscribe-link), [Unsubscribe from product emails](#unsubscribe-from-product-emails), [Open a welcome email's path link](#open-a-welcome-emails-path-link), [Record that the reader is switching from RevenueCat](#record-that-the-reader-is-switching-from-revenuecat), [Open a one-click answer link from an email](#open-a-one-click-answer-link-from-an-email), [Record a one-click answer from an email](#record-a-one-click-answer-from-an-email), [Choose a project's emails](#choose-a-projects-emails), [The display currency's exchange rate](#the-display-currencys-exchange-rate)
@@ -22,7 +22,7 @@ Base URL: your server, for example `http://localhost:8787` or `https://revenuedo
 - **Verified Metrics**: [Verified Metrics page settings](#verified-metrics-page-settings), [Save Verified Metrics page settings](#save-verified-metrics-page-settings), [Whether a slug is free](#whether-a-slug-is-free), [The 12 monthly points of each metric](#the-12-monthly-points-of-each-metric), [Set or clear the page's custom domain](#set-or-clear-the-pages-custom-domain), [Check the custom domain's DNS](#check-the-custom-domains-dns), [Publish the page](#publish-the-page), [Unpublish the page](#unpublish-the-page), [The public Verified Metrics page](#the-public-verified-metrics-page), [The page's numbers as JSON](#the-pages-numbers-as-json), [The page's project icon](#the-pages-project-icon), [The page's 1200×630 link preview](#the-pages-1200630-link-preview)
 - **Auth**: [Auth on or off](#auth-on-or-off), [Turn Auth or anonymous sign-in on or off](#turn-auth-or-anonymous-sign-in-on-or-off), [List identity providers](#list-identity-providers), [Add a Firebase or OpenID Connect provider](#add-a-firebase-or-openid-connect-provider), [Get an identity provider](#get-an-identity-provider), [Update or turn off an identity provider](#update-or-turn-off-an-identity-provider), [Delete an identity provider](#delete-an-identity-provider), [Check an ID token without signing in](#check-an-id-token-without-signing-in), [List signed-in identities](#list-signed-in-identities), [Read a signed-in user's balances and entitlements by identity](#read-a-signed-in-users-balances-and-entitlements-by-identity), [Unlink an identity and sign it out](#unlink-an-identity-and-sign-it-out)
 - **Store setup**: [Store setup state of an app](#store-setup-state-of-an-app), [Download the sample app for this app](#download-the-sample-app-for-this-app), [Check store credentials with the store](#check-store-credentials-with-the-store), [Check the App Store Connect API key with Apple](#check-the-app-store-connect-api-key-with-apple), [Paddle: create the notification destination (Apply in Paddle)](#paddle-create-the-notification-destination-apply-in-paddle), [Extend every active App Store subscriber of a product](#extend-every-active-app-store-subscriber-of-a-product), [Status of a mass extension](#status-of-a-mass-extension), [Setup health](#setup-health)
-- **Store prices and product editor**: [List store prices](#list-store-prices), [Read an app's store prices again](#read-an-apps-store-prices-again), [Download a product file](#download-a-product-file), [List product files](#list-product-files), [Upload a product file](#upload-a-product-file), [Get a product file](#get-a-product-file), [Change a product file's options](#change-a-product-files-options), [Discard a product file](#discard-a-product-file), [Commit a product file to the store](#commit-a-product-file-to-the-store), [Retry the failed rows of a product file](#retry-the-failed-rows-of-a-product-file)
+- **Store prices and product editor**: [List store prices](#list-store-prices), [Read an app's store prices again](#read-an-apps-store-prices-again), [Download a product file](#download-a-product-file), [List App Store territories](#list-app-store-territories), [Read an App Store product's setup](#read-an-app-store-products-setup), [List product files](#list-product-files), [Upload a product file](#upload-a-product-file), [Get a product file](#get-a-product-file), [Change a product file's options](#change-a-product-files-options), [Discard a product file](#discard-a-product-file), [Commit a product file to the store](#commit-a-product-file-to-the-store), [Retry the failed rows of a product file](#retry-the-failed-rows-of-a-product-file)
 - **API keys**: [List secret keys](#list-secret-keys), [Create a secret key](#create-a-secret-key), [Delete a secret key](#delete-a-secret-key)
 - **Webhook deliveries**: [Send a TEST event to one webhook](#send-a-test-event-to-one-webhook), [Whether each webhook is enabled](#whether-each-webhook-is-enabled), [Delivery log of a webhook](#delivery-log-of-a-webhook), [One delivery: what was sent and every attempt](#one-delivery-what-was-sent-and-every-attempt), [Retry a delivery now](#retry-a-delivery-now)
 - **Integrations**: [What each integration needs](#what-each-integration-needs), [List integrations](#list-integrations), [Connect an integration](#connect-an-integration), [Get an integration](#get-an-integration), [Update, enable or disable an integration](#update-enable-or-disable-an-integration), [Disconnect an integration](#disconnect-an-integration), [Send a TEST event to one integration](#send-a-test-event-to-one-integration), [Delivery log of an integration](#delivery-log-of-an-integration), [One delivery with every attempt](#one-delivery-with-every-attempt), [Retry a delivery now](#retry-a-delivery-now), [Queue failed or skipped deliveries again](#queue-failed-or-skipped-deliveries-again)
@@ -3975,6 +3975,123 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/store_products/exp
 - **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
 - **422**: The request is valid but cannot be done in this state or for this store. Returns [V2Error](#v2error).
 
+### List App Store territories
+
+`GET /v2/projects/{project_id}/apps/{app_id}/store_territories` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:products:read`
+
+Every territory App Store Connect sells in, with its currency, read live with the app's App Store Connect API key. The dashboard's availability picker uses it. 422 `unprocessable_entity_error` for a Google Play app (base plans are sold where they have a price) or a missing key. `next_page` is always null.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+
+**Example request**
+
+```bash
+curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/store_territories" -H "Authorization: Bearer $SECRET_KEY"
+```
+
+**Responses**
+
+- **200**: The territories. Returns a list of [StoreTerritory](#storeterritory).
+- **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
+- **422**: The request is valid but cannot be done in this state or for this store. Returns [V2Error](#v2error).
+
+Example 200 response:
+
+```json
+{
+  "object": "list",
+  "items": [
+    {
+      "object": "store_territory",
+      "id": "USA",
+      "currency": "USD"
+    }
+  ],
+  "next_page": null,
+  "url": "/v2/projects/proj18pzzkao/apps/app1a2b3c4d/store_territories"
+}
+```
+
+### Read an App Store product's setup
+
+`GET /v2/projects/{project_id}/apps/{app_id}/store_products/{store_identifier}/setup` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:products:read`
+
+One App Store product as App Store Connect has it now, read live and changing nothing: its type, state and subscription group, its current price schedule, and its availability (the territories it is sold in and `available_in_new_territories`). Each part has a `status`: `configured`, `not_configured` (App Store Connect has none, such as a product made without availability) or `no_access` (the key may not read it), so an empty part is never mistaken for a permission problem. See [the guide](../docs/guides/product-editor.md#read-one-app-store-products-setup).
+
+404 `resource_missing` (`param: store_identifier`) when App Store Connect has no such product for the app. 422 for a Google Play app or a missing key.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+| `store_identifier` | string | yes | The App Store product id. |
+
+**Example request**
+
+```bash
+curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/store_products/$STORE_IDENTIFIER/setup" -H "Authorization: Bearer $SECRET_KEY"
+```
+
+**Responses**
+
+- **200**: The product's setup. Returns [AppStoreProductSetup](#appstoreproductsetup).
+- **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
+- **422**: The request is valid but cannot be done in this state or for this store. Returns [V2Error](#v2error).
+
+Example 200 response:
+
+```json
+{
+  "object": "app_store_product_setup",
+  "app_id": "app1a2b3c4d",
+  "store_identifier": "pro_monthly",
+  "store_id": "6743920115",
+  "type": "subscription",
+  "display_name": "Pro Monthly",
+  "duration": "P1M",
+  "store_state": "APPROVED",
+  "group": {
+    "id": "21000001",
+    "name": "Pro"
+  },
+  "price_schedule": {
+    "status": "configured",
+    "base_territory": null,
+    "prices": [
+      {
+        "territory": "USA",
+        "currency": "USD",
+        "customer_price": "9.99",
+        "start_date": null
+      }
+    ],
+    "scheduled_territories": [],
+    "truncated": false
+  },
+  "availability": {
+    "status": "configured",
+    "available_in_new_territories": false,
+    "territory_count": 2,
+    "territories": [
+      "GBR",
+      "USA"
+    ],
+    "truncated": false
+  }
+}
+```
+
 ### List product files
 
 `GET /v2/projects/{project_id}/product_edits` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:products:read`
@@ -4039,7 +4156,8 @@ Example 200 response:
         "rows": 3
       },
       "options": {
-        "preserve_current_price": true
+        "preserve_current_price": true,
+        "availability": null
       },
       "results": {
         "pending": 0,
@@ -4128,13 +4246,34 @@ Example 201 response:
     "rows": 3
   },
   "options": {
-    "preserve_current_price": true
+    "preserve_current_price": true,
+    "availability": null
   },
   "results": {
     "pending": 2,
     "succeeded": 0,
     "failed": 0
   },
+  "products": [
+    {
+      "object": "product_edit_product",
+      "store_identifier": "pro_monthly",
+      "new": false,
+      "store_id": null,
+      "create": {
+        "status": "not_needed"
+      },
+      "availability": {
+        "status": "not_needed"
+      },
+      "price": {
+        "status": "pending",
+        "succeeded": 0,
+        "failed": 0,
+        "pending": 2
+      }
+    }
+  ],
   "rows": [
     {
       "object": "product_edit_row",
@@ -4230,13 +4369,34 @@ Example 200 response:
     "rows": 3
   },
   "options": {
-    "preserve_current_price": true
+    "preserve_current_price": true,
+    "availability": null
   },
   "results": {
     "pending": 0,
     "succeeded": 1,
     "failed": 1
   },
+  "products": [
+    {
+      "object": "product_edit_product",
+      "store_identifier": "pro_monthly",
+      "new": false,
+      "store_id": null,
+      "create": {
+        "status": "not_needed"
+      },
+      "availability": {
+        "status": "not_needed"
+      },
+      "price": {
+        "status": "failed",
+        "succeeded": 1,
+        "failed": 1,
+        "pending": 0
+      }
+    }
+  ],
   "rows": [
     {
       "object": "product_edit_row",
@@ -4281,9 +4441,12 @@ Example 200 response:
 
 `POST /v2/projects/{project_id}/product_edits/{edit_id}` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:products:read_write`
 
-App Store files only, before the commit. `preserve_current_price: true` (the default) keeps existing subscribers on their current price when a subscription's price changes. `false` moves them to the new price too; Apple tells them about an increase first and asks some of them to agree ([Apple's rules](https://developer.apple.com/help/app-store-connect/manage-subscriptions/manage-pricing-for-auto-renewable-subscriptions)). In-app purchase prices are not affected.
+App Store files only, before the commit. Send one or both options.
 
-400 for a Google Play file. 409 `invalid_request` once the file is committed or when it has errors.
+- `preserve_current_price: true` (the default) keeps existing subscribers on their current price when a subscription's price changes. `false` moves them to the new price too; Apple tells them about an increase first and asks some of them to agree ([Apple's rules](https://developer.apple.com/help/app-store-connect/manage-subscriptions/manage-pricing-for-auto-renewable-subscriptions)). In-app purchase prices are not affected.
+- `availability`: where the file's products are sold, set before any price on commit. `{"mode": "all", "exclude": ["CHN"], "available_in_new_territories": false}` sells in every current territory but one; `{"mode": "selected", "territories": ["USA", "GBR"], ...}` sells in those only. `available_in_new_territories` has no default. It applies to every new product, and with `include_existing: true` replaces the availability of the file's existing products too. `null` clears it. A file that creates App Store products cannot be committed until it is set. See [availability](../docs/guides/product-editor.md#app-store-files-choose-where-their-products-are-sold).
+
+400 for a Google Play file, a territory App Store Connect does not have, a choice with no territory left, or a missing `available_in_new_territories`. 409 `invalid_request` once the file is committed or when it has errors.
 
 **Path parameters**
 
@@ -4296,13 +4459,14 @@ App Store files only, before the commit. `preserve_current_price: true` (the def
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `preserve_current_price` | boolean | yes |  |
+| `preserve_current_price` | boolean | no |  |
+| `availability` | ProductEditAvailability or null | no |  |
 
 **Example request**
 
 ```bash
 curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/product_edits/$EDIT_ID" -H "Authorization: Bearer $SECRET_KEY" \
-  -H "Content-Type: application/json" -d '{"preserve_current_price":false}'
+  -H "Content-Type: application/json" -d '{"availability":{"mode":"all","exclude":["CHN"],"available_in_new_territories":false}}'
 ```
 
 **Responses**
@@ -4360,13 +4524,13 @@ Writes the file's pending changes to App Store Connect or Google Play, one produ
 - **App Store subscription prices:** the price point with exactly that customer price in that territory, then `POST /v1/subscriptionPrices` with `preserveCurrentPrice` from the file's options and no start date. A price with no price point fails, and the message names the two nearest App Store prices.
 - **App Store in-app purchase prices:** one `POST /v1/inAppPurchasePriceSchedules` per product with its base territory and every manual price: the ones it had plus the changed ones, so prices nobody changed stay.
 - **Google Play base plan prices:** one `monetization.subscriptions.patch` (`updateMask=basePlans`) per subscription with the changed regional prices; the rest of the subscription is sent back as read. New prices apply to new subscribers; existing subscribers keep theirs until you move them in Play Console ([Google's price changes](https://developer.android.com/google/play/billing/price-changes)).
-- **New products:** App Store subscriptions (in the subscription group named in `group`, created when it does not exist) and in-app purchases are created, then priced as above. Google Play subscriptions are created with their base plan and regional prices, or the base plan is added to an existing subscription, and each new base plan is activated. Every new product is added to the catalog, like an import.
+- **New products:** App Store subscriptions (in the subscription group named in `group`, created when it does not exist) and in-app purchases are created, then made available (`POST /v1/subscriptionAvailabilities` or `POST /v1/inAppPurchaseAvailabilities` with the file's `availability`), then priced as above. When availability fails, that product's prices are not written. Each App Store product's steps are in `products`. Google Play subscriptions are created with their base plan and regional prices, or the base plan is added to an existing subscription, and each new base plan is activated. Every new product is added to the catalog, like an import.
 
 Rows that share one store call share its outcome. A row whose store price already equals the new price succeeds without a write. When the store refuses the key, every remaining row fails with that message. The answer's `status` is `committed`, `partially_committed` or `failed`; afterwards RevenueDot reads the store again so the cached prices are current.
 
 One call writes for at most 20 seconds. When rows are left, it answers `status: "committing"`: call commit again until the status changes. Each call is in the audit log as `product_edit_commit`, and each row adds `store_price_changed` (each new product `store_product_created`) with the territory, the old and new price and the result.
 
-409 `invalid_request` when the file has errors or is already committed; 409 `resource_locked_error` while a commit of the same file, or of another file of the same app, runs. 422 `unprocessable_entity_error` when the app's key is missing.
+409 `invalid_request` when the file has errors or is already committed, when it creates App Store products and `availability` is not set (`param: availability`), or when it changes nothing and sets no availability; 409 `resource_locked_error` while a commit of the same file, or of another file of the same app, runs. 422 `unprocessable_entity_error` when the app's key is missing.
 
 **Path parameters**
 
@@ -4420,13 +4584,34 @@ Example 200 response:
     "rows": 3
   },
   "options": {
-    "preserve_current_price": true
+    "preserve_current_price": true,
+    "availability": null
   },
   "results": {
     "pending": 0,
     "succeeded": 1,
     "failed": 1
   },
+  "products": [
+    {
+      "object": "product_edit_product",
+      "store_identifier": "pro_monthly",
+      "new": false,
+      "store_id": null,
+      "create": {
+        "status": "not_needed"
+      },
+      "availability": {
+        "status": "not_needed"
+      },
+      "price": {
+        "status": "failed",
+        "succeeded": 1,
+        "failed": 1,
+        "pending": 0
+      }
+    }
+  ],
   "rows": [
     {
       "object": "product_edit_row",
@@ -4470,9 +4655,9 @@ Example 200 response:
 
 `POST /v2/projects/{project_id}/product_edits/{edit_id}/actions/retry` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:products:read_write`
 
-Sets the failed rows back to pending and commits them again, like `…/actions/commit`. Rows that succeeded are not sent again. Products the first commit created are not created twice, and an App Store subscription row whose price is already in the store succeeds without a write. Logged as `product_edit_retry`.
+Sets the failed rows and App Store steps (create, availability) back to pending and commits them again, like `…/actions/commit`. Rows and steps that succeeded are not sent again. Products the first commit created are not created twice: availability and prices are finished on the same App Store product, and an App Store subscription row whose price is already in the store succeeds without a write. Logged as `product_edit_retry`.
 
-409 `invalid_request` when no row failed; 409 `resource_locked_error` while a commit of the file, or of another file of the same app, runs.
+409 `invalid_request` when no row or step failed; 409 `resource_locked_error` while a commit of the file, or of another file of the same app, runs.
 
 **Path parameters**
 
@@ -4493,7 +4678,7 @@ curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/product_edits/$EDIT_ID/
 - **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
 - **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
 - **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
-- **409**: No row failed (`invalid_request`), or a commit of the file or of another file of the same app is running (`resource_locked_error`). Returns [V2Error](#v2error).
+- **409**: No row or step failed (`invalid_request`), or a commit of the file or of another file of the same app is running (`resource_locked_error`). Returns [V2Error](#v2error).
 - **422**: The app is not an App Store, Mac App Store or Google Play app, or its store key is missing or refused (`unprocessable_entity_error`, the message names the key and the role or permission it needs), or the store could not be reached (`store_error` with `retryable: true`). Returns [V2Error](#v2error).
 
 ## API keys
@@ -12625,6 +12810,39 @@ Only the object for the app's own `type` is present. Store secrets are never ret
 | `galaxy` | object | no | RevenueDot extension. |
 | `galaxy.package_name` | string | no |  |
 
+### AppStoreProductSetup
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `object` | `app_store_product_setup` | yes |  |
+| `app_id` | string | yes |  |
+| `store_identifier` | string | yes |  |
+| `store_id` | string | yes | The App Store Connect subscription or in-app purchase id. |
+| `type` | `subscription`, `consumable`, `non_consumable`, `non_renewing_subscription` | yes |  |
+| `display_name` | string or null | yes |  |
+| `duration` | string or null | yes | ISO 8601 period of a subscription. |
+| `store_state` | string or null | yes | App Store Connect's state, such as `APPROVED` or `MISSING_METADATA`. |
+| `group` | object or null | yes | The subscription group. |
+| `price_schedule` | object | yes |  |
+| `price_schedule.status` | `configured`, `not_configured`, `no_access` | yes | `not_configured`: App Store Connect has no price. `no_access`: the key may not read it. |
+| `price_schedule.base_territory` | string or null | no | In-app purchases: the base territory. |
+| `price_schedule.prices` | array of object | no | The current price per territory. |
+| `price_schedule.prices[].territory` | string | yes |  |
+| `price_schedule.prices[].currency` | string or null | yes |  |
+| `price_schedule.prices[].customer_price` | string | yes |  |
+| `price_schedule.prices[].start_date` | string or null | yes |  |
+| `price_schedule.prices[].manual` | boolean | no |  |
+| `price_schedule.scheduled_territories` | array of string | no | Territories with a price change scheduled after today. |
+| `price_schedule.truncated` | boolean | no |  |
+| `price_schedule.message` | string | no | With `no_access`: why. |
+| `availability` | object | yes |  |
+| `availability.status` | `configured`, `not_configured`, `no_access` | yes | `not_configured`: the product has no availability, so it is not for sale anywhere. `no_access`: the key may not read it. |
+| `availability.available_in_new_territories` | boolean | no |  |
+| `availability.territory_count` | integer | no |  |
+| `availability.territories` | array of string | no |  |
+| `availability.truncated` | boolean | no |  |
+| `availability.message` | string | no | With `no_access`: why. |
+
 ### Collaborator
 
 | Field | Type | Required | Description |
@@ -12994,11 +13212,39 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `summary.rows` | integer | no | Data rows in the file. |
 | `options` | object | yes | Empty for Google Play files. |
 | `options.preserve_current_price` | boolean | no | App Store only: Apple's `preserveCurrentPrice` for subscription price changes. True (the default) keeps existing subscribers on their current price. |
+| `options.availability` | ProductEditAvailability or null | no | App Store only: where the file's products are sold. Null until chosen; never inferred from prices. |
 | `results` | object | no | How many changes are pending, succeeded and failed. |
 | `results.pending` | integer | yes |  |
 | `results.succeeded` | integer | yes |  |
 | `results.failed` | integer | yes |  |
+| `products` | array of ProductEditProduct | no | App Store files: every product of the file with its create, availability and price steps, in file order. Not in list answers. |
 | `rows` | array of ProductEditRow | no | Every change, in file order. Not in list answers. |
+
+### ProductEditAvailability
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `mode` | `all`, `selected` | yes | `all`: every territory App Store Connect lists at commit time, minus `exclude`. `selected`: exactly `territories`. |
+| `territories` | array of string | no | With `selected`: the App Store territories to sell in (`USA`, `GBR`). |
+| `exclude` | array of string | no | With `all`: the territories to leave out. |
+| `available_in_new_territories` | boolean | yes | Apple's `availableInNewTerritories`: whether territories Apple adds later join automatically. Required, no default. |
+| `include_existing` | boolean | no | Also replace the availability of the existing products in the file. Default false: only new products get it. |
+
+### ProductEditProduct
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `object` | `product_edit_product` | yes |  |
+| `store_identifier` | string | yes |  |
+| `new` | boolean | yes | Whether the file creates the product. |
+| `store_id` | string or null | yes | The App Store Connect id of a product the file created. |
+| `create` | ProductEditStep | yes |  |
+| `availability` | ProductEditStep | yes |  |
+| `price` | object | yes | The product's price rows. |
+| `price.status` | `pending`, `succeeded`, `failed`, `not_needed` | yes |  |
+| `price.succeeded` | integer | yes |  |
+| `price.failed` | integer | yes |  |
+| `price.pending` | integer | yes |  |
 
 ### ProductEditRow
 
@@ -13019,6 +13265,19 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `error` | string or null | yes | The store's message when the row failed. On a row that succeeded without a write, a note such as "Already at this price." |
 | `attempts` | integer | yes | How many times the row was sent to the store. |
 | `updated_at` | integer or null | yes | When the row last changed. Epoch milliseconds, or null. |
+
+### ProductEditStep
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `status` | `pending`, `succeeded`, `failed`, `not_needed`, `not_chosen` | yes | `not_needed`: the product exists (create) or keeps its availability. `not_chosen`: a new product whose availability is not chosen yet; the file cannot be committed. |
+| `error` | string or null | no | The store's message when the step failed. |
+| `note` | string or null | no | A note on a step that succeeded, such as "Already available in these territories." when nothing was written. |
+| `territories` | integer | no | Availability only: how many territories the product is sold in now. |
+| `added` | array of string | no | Availability only: territories the step added. |
+| `removed` | array of string | no | Availability only: territories the step removed. |
+| `available_in_new_territories` | boolean | no | Availability only: the policy that was set. |
+| `updated_at` | integer or null | no | When the step last changed. Epoch milliseconds, or null. |
 
 ### Project
 
@@ -13314,6 +13573,14 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `sample_apps[].platform` | `ios`, `android`, `flutter`, `react_native`, `web` | no |  |
 | `sample_apps[].name` | string | no |  |
 | `sample_apps[].example` | string | no | The folder in revenuedot/examples. |
+
+### StoreTerritory
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `object` | `store_territory` | yes |  |
+| `id` | string | yes | App Store territory code (`USA`). |
+| `currency` | string | yes | ISO 4217 code. |
 
 ### Subscription
 
