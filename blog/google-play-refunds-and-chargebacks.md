@@ -135,7 +135,7 @@ RevenueDot is an open-source backend for in-app purchases that works with the Re
 - **Your backend gets a webhook.** A refund arrives as a `CANCELLATION` event with `cancel_reason: CUSTOMER_SUPPORT` and a negative price ([webhook reference](../docs/webhooks/webhook-cancellation.md)).
 - **You can refund from your server.** `POST /v2/projects/{project_id}/subscriptions/{subscription_id}/actions/refund` refunds and revokes a subscription order, and the purchases route does the same for one-time products.
 
-Be aware of the limits. No real Google Play purchase has run end to end against RevenueDot yet; Play handling is tested against a copy of Google's API, so test refunds with a license tester before you rely on them. Partial refunds by quantity of one-time products are not recorded yet.
+Be aware of the limits. One real Google Play license-tester purchase has run end to end against RevenueDot Cloud (2026-12-07), but refunds and voided purchases are tested only against a copy of Google's API, so test refunds with a license tester before you rely on them. Partial refunds by quantity of one-time products are not recorded yet.
 
 **Switching from RevenueCat?** Keep your SDK and change one line: point its proxy URL at RevenueDot. The [migration guide](../docs/migrate/README.md) covers importing customers, the [RevenueCat comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat) shows where each one is stronger, and the [fee calculator](https://revenuedot.app/tools/revenuecat-fee-calculator) shows the cost at your revenue. See [pricing](https://revenuedot.app/pricing) for RevenueDot's plans.
 

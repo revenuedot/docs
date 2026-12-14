@@ -9,6 +9,11 @@ author: RevenueDot team
 
 Posts from the team building RevenueDot, an open-source (AGPL-3.0) backend for in-app purchases and subscriptions that works with the RevenueCat SDK, free to start on [RevenueDot Cloud](https://app.revenuedot.app/signup). Newest first.
 
+## 2026-12-14
+- [What happens to in-app purchases when your backend is down](in-app-purchases-when-backend-is-down.md): StoreKit 2 unfinished transactions and `Transaction.updates`, Google Play's three-day acknowledgement rule, the RevenueCat SDK's cache and Offline Entitlements, what RevenueCat's incident reports say, why 5xx beats 4xx, store notification retries, and an eight-step checklist.
+- [How to build a paywall in React Native and Expo that passes App Review](react-native-expo-paywall.md): what Apple and Google require on the screen, a custom component with store prices and a full trial sentence, a remote paywall with `presentPaywallIfNeeded` and `RevenueCatUI.Paywall`, what Expo Go can and cannot do, and why App Review sees an empty paywall.
+- [Consumable, non-consumable or subscription: which to use](in-app-purchase-types-explained.md): Apple's four in-app purchase types mapped to Google Play one-time products and base plans, what each means for restore, refunds and Family Sharing, prepaid plans, and which types belong on an entitlement.
+
 ## 2026-12-07
 - [Let users cancel subscriptions in your app](let-users-cancel-subscription-in-app.md): a Manage subscription button on both stores, Apple's in-app sheet, Google Play's deep link and server-side cancel, React Native and Flutter code, why not to depend on `managementURL`, and what to show after a cancellation.
 - [Give users free premium access](give-users-free-premium-access.md): App Store offer codes now that in-app promo codes are gone, Google Play promo codes and their limits, granting an entitlement from your server, access for reviewers and testers, and the mistakes that leak premium access.

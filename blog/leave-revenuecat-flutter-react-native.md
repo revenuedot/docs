@@ -116,7 +116,7 @@ The full list is in [What differs from RevenueCat](../docs/migrate/what-differs.
 
 **A young vendor disappearing.** The server is open source under AGPL-3.0, and a full export moves every table to another RevenueDot server, including one you run yourself with Docker and Postgres ([move projects](../docs/guides/move-projects.md)). Our post on [vendor shutdowns](in-app-purchase-vendor-shutdown.md) explains what the stores keep running in any case.
 
-**Where RevenueDot stands today.** A real App Store sandbox purchase has run end to end against RevenueDot Cloud on a physical iPhone, and RevenueDot processes the live production notifications of one real app in a dual run with RevenueCat. No real Google Play purchase has run end to end yet; Play handling is tested against a copy of Google's API. For a two-store app, that means you should run the dual run long enough to see Google renewals match on both sides before you cut over.
+**Where RevenueDot stands today.** A real App Store sandbox purchase has run end to end against RevenueDot Cloud on a physical iPhone, and RevenueDot processes the live production notifications of one real app in a dual run with RevenueCat. A real Google Play license-tester purchase ran end to end on a physical Pixel 4a on 2026-12-07; other Play paths, such as renewals and refunds, are tested against a copy of Google's API. For a two-store app, that means you should run the dual run long enough to see Google renewals match on both sides before you cut over.
 
 ## Do it with RevenueDot
 
