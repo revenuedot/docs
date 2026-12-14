@@ -1,11 +1,11 @@
 ---
 title: What are the known issues and gaps in RevenueDot?
-description: "Known issues as of 2026-12-07: what does not work yet, and the workaround for each."
+description: "Known issues as of 2026-12-14: what does not work yet, and the workaround for each."
 ---
 
 # What are the known issues and gaps in RevenueDot?
 
-The list below is complete as of **2026-12-07**. Real sandbox purchases have run end to end on physical devices for both the App Store (iPhone, 2026-10-02) and Google Play (Pixel 4a via Play internal testing, 2026-12-07), real Stripe test-mode purchases ran on 2026-10-03, and a production app has run RevenueDot beside RevenueCat since 2026-10-02. Each item has a workaround where one exists.
+The list below is complete as of **2026-12-14**. Real sandbox purchases have run end to end on physical devices for both the App Store (iPhone, 2026-10-02) and Google Play (Pixel 4a via Play internal testing, 2026-12-07), real Stripe test-mode purchases ran on 2026-10-03, and a production app has run RevenueDot beside RevenueCat since 2026-10-02. Each item has a workaround where one exists.
 
 ## Stores and purchases
 1. **Amazon, Paddle, Roku and Galaxy Store purchases are untested against the real stores.** Their code passes tests against copies of each store's API; the App Store (2026-10-02), Google Play (2026-12-07) and Stripe (2026-10-03) have all completed real end-to-end purchases.
@@ -41,7 +41,7 @@ The list below is complete as of **2026-12-07**. Real sandbox purchases have run
 
 ## Migration
 14. **Some RevenueCat data is not imported:** paywalls, targeting, experiments and virtual currency balances. Refunded subscriptions import as expired, because RevenueCat's API does not expose the refund. RevenueCat Billing renewals stay with RevenueCat.
-    - Workaround: recreate paywalls in code, and keep RevenueCat running for RevenueCat Billing customers.
+    - Workaround: rebuild paywalls in the visual [paywall editor](../guides/paywalls.md), and keep RevenueCat running for RevenueCat Billing customers.
 15. **Google purchase tokens are not in RevenueCat's API.** Imported Google subscriptions wait with the key `needs_token_refresh:<order id>` until a token arrives.
     - Workaround: pass `--google-tokens <csv>`, or let renewal notifications and one `syncPurchases()` in the app fill them in. `GET /v2/projects/{project_id}/import/status` counts what is left.
 
