@@ -147,7 +147,7 @@ RevenueDot is an open-source backend for in-app purchases and subscriptions on t
 - **Google Play links by purchase token.** RevenueDot links a Google Play purchase to the customer whose app posted its token, and links upgrades, downgrades and resubscribes through `linkedPurchaseToken`. It does not read `obfuscatedExternalAccountId` today, so keep your own check if you rely on it.
 - **You pick the restore rule.** The four rules in the table above are the project's transfer behavior, set in **Project settings** or with the API. A move fires a `TRANSFER` [webhook](../docs/guides/webhooks.md) with both customers' IDs, so your own database follows.
 
-To be clear about where this stands: a real App Store sandbox purchase has run end to end against RevenueDot. Google Play handling is tested against a copy of Google's API, and no real Google Play purchase has yet run end to end.
+To be clear about where this stands: a real App Store sandbox purchase has run end to end against RevenueDot. A real Google Play license-tester purchase has too, on a physical Pixel 4a on 2026-12-07; other Google Play paths are tested against a copy of Google's API.
 
 New apps install the [RevenueDot SDK](../docs/sdks/README.md). Its code says `import RevenueCat` because it is built from RevenueCat's MIT-licensed SDK, and it needs no RevenueCat account. Our post on [syncing subscription status to your backend](sync-subscription-status-to-your-backend.md) shows the webhook receiver that keeps your users table current, and the [Flutter](flutter-in-app-purchases-tutorial.md) and [React Native and Expo](react-native-expo-subscriptions-tutorial.md) tutorials set up the app.
 

@@ -163,7 +163,7 @@ RevenueDot is an open-source backend for in-app purchases that works with the Re
 - **It does not acknowledge too early.** The server acknowledges a subscription only when it has left the pending states, and it leaves consumables for the app to consume.
 - **It processes the notifications.** For each subscription notification it reads the purchase again from Google; a pending state changes nothing, and the purchased notification that follows grants access. A [canceled pending purchase](../docs/notifications/google-subscription-pending-purchase-canceled.md) never grants access ([source](https://github.com/revenuedot/revenuedot/blob/main/apps/server/src/stores/google/sync.ts)).
 
-To be clear about where this stands: RevenueDot's Google Play handling is tested against a copy of Google's API, and no real Google Play purchase has run end to end against RevenueDot yet.
+To be clear about where this stands: one real Google Play license-tester purchase has run end to end against RevenueDot Cloud, on a physical Pixel 4a on 2026-12-07. Pending purchases have not been tried against the real store; they are tested against a copy of Google's API.
 
 New apps install the [RevenueDot SDK](../docs/sdks/README.md). Its code says `import RevenueCat` because it is built from RevenueCat's MIT-licensed SDK, and it needs no RevenueCat account. The [Google Play guide](../docs/guides/google-play.md) shows how to connect the service account and real-time developer notifications.
 
