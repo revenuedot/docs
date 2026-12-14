@@ -84,6 +84,60 @@ export const productEditorSchemas = {
     attempts: int("How many times the row was sent to the store."),
     updated_at: nms("When the row last changed."),
   }, ["object", "idx", "kind", "line", "store_identifier", "territory", "currency", "old_amount_micros", "new_amount_micros", "change_percent", "product", "status", "error", "attempts", "updated_at"]),
+  ProductEditAvailability: obj({
+    mode: en(["all", "selected"], "`all`: every territory App Store Connect lists at commit time, minus `exclude`. `selected`: exactly `territories`."),
+    territories: arr(str(), { description: "With `selected`: the App Store territories to sell in (`USA`, `GBR`)." }),
+    exclude: arr(str(), { description: "With `all`: the territories to leave out." }),
+    available_in_new_territories: bool("Apple's `availableInNewTerritories`: whether territories Apple adds later join automatically. Required, no default."),
+    include_existing: bool("Also replace the availability of the existing products in the file. Default false: only new products get it."),
+  }, ["mode", "available_in_new_territories"]),
+  ProductEditStep: obj({
+    status: en(["pending", "succeeded", "failed", "not_needed", "not_chosen"], "`not_needed`: the product exists (create) or keeps its availability. `not_chosen`: a new product whose availability is not chosen yet; the file cannot be committed."),
+    error: nstr("The store's message when the step failed."),
+    note: nstr("A note on a step that succeeded, such as \"Already available in these territories.\" when nothing was written."),
+    territories: int("Availability only: how many territories the product is sold in now."),
+    added: arr(str(), { description: "Availability only: territories the step added." }),
+    removed: arr(str(), { description: "Availability only: territories the step removed." }),
+    available_in_new_territories: bool("Availability only: the policy that was set."),
+    updated_at: nms("When the step last changed."),
+  }, ["status"]),
+  ProductEditProduct: obj({
+    object: en(["product_edit_product"]),
+    store_identifier: str(),
+    new: bool("Whether the file creates the product."),
+    store_id: nstr("The App Store Connect id of a product the file created."),
+    create: ref("ProductEditStep"),
+    availability: ref("ProductEditStep"),
+    price: obj({ status: en(["pending", "succeeded", "failed", "not_needed"]), succeeded: int(), failed: int(), pending: int() }, ["status", "succeeded", "failed", "pending"], { description: "The product's price rows." }),
+  }, ["object", "store_identifier", "new", "store_id", "create", "availability", "price"]),
+  StoreTerritory: obj({ object: en(["store_territory"]), id: str("App Store territory code (`USA`)."), currency: str("ISO 4217 code.") }, ["object", "id", "currency"]),
+  AppStoreProductSetup: obj({
+    object: en(["app_store_product_setup"]),
+    app_id: str(),
+    store_identifier: str(),
+    store_id: str("The App Store Connect subscription or in-app purchase id."),
+    type: en(["subscription", "consumable", "non_consumable", "non_renewing_subscription"]),
+    display_name: nstr(),
+    duration: nstr("ISO 8601 period of a subscription."),
+    store_state: nstr("App Store Connect's state, such as `APPROVED` or `MISSING_METADATA`."),
+    group: { oneOf: [obj({ id: str(), name: nstr() }, ["id", "name"]), { type: "null" }], description: "The subscription group." },
+    price_schedule: obj({
+      status: en(["configured", "not_configured", "no_access"], "`not_configured`: App Store Connect has no price. `no_access`: the key may not read it."),
+      base_territory: nstr("In-app purchases: the base territory."),
+      prices: arr(obj({ territory: str(), currency: nstr(), customer_price: str(), start_date: nstr(), manual: bool() }, ["territory", "currency", "customer_price", "start_date"]), { description: "The current price per territory." }),
+      scheduled_territories: arr(str(), { description: "Territories with a price change scheduled after today." }),
+      truncated: bool(),
+      message: str("With `no_access`: why."),
+    }, ["status"]),
+    availability: obj({
+      status: en(["configured", "not_configured", "no_access"], "`not_configured`: the product has no availability, so it is not for sale anywhere. `no_access`: the key may not read it."),
+      available_in_new_territories: bool(),
+      territory_count: int(),
+      territories: arr(str()),
+      truncated: bool(),
+      message: str("With `no_access`: why."),
+    }, ["status"]),
+  }, ["object", "app_id", "store_identifier", "store_id", "type", "display_name", "duration", "store_state", "group", "price_schedule", "availability"]),
   ProductEdit: obj({
     object: en(["product_edit"]),
     id: str("Product file id (pedit...)."),
@@ -107,8 +161,12 @@ export const productEditorSchemas = {
       products: int("Products with at least one change."),
       rows: int("Data rows in the file."),
     }, [], { description: "Counts from the check. Empty when the file could not be read at all." }),
-    options: obj({ preserve_current_price: bool("App Store only: Apple's `preserveCurrentPrice` for subscription price changes. True (the default) keeps existing subscribers on their current price.") }, [], { description: "Empty for Google Play files." }),
+    options: obj({
+      preserve_current_price: bool("App Store only: Apple's `preserveCurrentPrice` for subscription price changes. True (the default) keeps existing subscribers on their current price."),
+      availability: { oneOf: [ref("ProductEditAvailability"), { type: "null" }], description: "App Store only: where the file's products are sold. Null until chosen; never inferred from prices." },
+    }, [], { description: "Empty for Google Play files." }),
     results: obj({ pending: int(), succeeded: int(), failed: int() }, ["pending", "succeeded", "failed"], { description: "How many changes are pending, succeeded and failed." }),
+    products: arr(ref("ProductEditProduct"), { description: "App Store files: every product of the file with its create, availability and price steps, in file order. Not in list answers." }),
     rows: arr(ref("ProductEditRow"), { description: "Every change, in file order. Not in list answers." }),
   }, ["object", "id", "app_id", "store", "status", "file_name", "created_at", "updated_at", "committed_at", "created_by", "errors", "warnings", "summary", "options"]),
 };
@@ -129,8 +187,11 @@ const editExample = (status, rows, results) => ({
   object: "product_edit", id: "pedit3k9x2m7q1z8w4c", app_id: "app1a2b3c4d", store: "app_store", status, file_name: "scanner-ios-app-store-products-2026-10-02.csv",
   created_at: 1790971500000, updated_at: status === "ready" ? 1790971500000 : 1790971620000, committed_at: status === "ready" ? null : 1790971620000, created_by: "usr_8k2m4q",
   errors: [], warnings: [{ line: 4, message: "pro_monthly in GBR changes by +55% (8.99 → 13.95). Check it is not a typo." }],
-  summary: { price_changes: 2, new_products: 0, new_product_prices: 0, unchanged: 1, products: 1, rows: 3 }, options: { preserve_current_price: true },
-  results, rows,
+  summary: { price_changes: 2, new_products: 0, new_product_prices: 0, unchanged: 1, products: 1, rows: 3 }, options: { preserve_current_price: true, availability: null },
+  results,
+  products: [{ object: "product_edit_product", store_identifier: "pro_monthly", new: false, store_id: null, create: { status: "not_needed" }, availability: { status: "not_needed" },
+    price: { status: results.pending ? "pending" : results.failed ? "failed" : "succeeded", succeeded: results.succeeded, failed: results.failed, pending: results.pending } }],
+  rows,
 });
 const readyExample = editExample("ready", [rowExample(0, 2, "USA", "USD", 9990000, 10990000), rowExample(1, 4, "GBR", "GBP", 8990000, 13950000)], { pending: 2, succeeded: 0, failed: 0 });
 const partialExample = editExample("partially_committed", [
@@ -143,7 +204,7 @@ const invalidExample = {
     { line: 5, message: "pro_weekly is not in App Store Connect for this app. Check the identifier, or set action to create to add it as a new product." },
   ], warnings: [], summary: { price_changes: 1, new_products: 0, new_product_prices: 0, unchanged: 0, products: 1, rows: 4 },
 };
-const { rows: _rows, ...partialListItem } = partialExample;
+const { rows: _rows, products: _products, ...partialListItem } = partialExample;
 const csvExample = [
   "store_identifier,display_name,type,duration,group,territory,currency,price,action",
   "pro_monthly,Pro Monthly,subscription,P1M,Pro,USA,USD,9.99,",
@@ -210,6 +271,32 @@ ${csvExample}
         ...v2Errors(400, 401, 403, 404, 422),
       } }),
   },
+  [`${P}/apps/{app_id}/store_territories`]: {
+    get: op({ id: "listStoreTerritories", tag: "Store prices and product editor", summary: "List App Store territories", security: SECRET, source: SOURCE, scopes: READ, extension: true,
+      parameters: [project, param("AppId")],
+      description: `Every territory App Store Connect sells in, with its currency, read live with the app's App Store Connect API key. The dashboard's availability picker uses it. 422 \`unprocessable_entity_error\` for a Google Play app (base plans are sold where they have a price) or a missing key. \`next_page\` is always null.`,
+      responses: {
+        200: ok("The territories.", listOf(ref("StoreTerritory")), { object: "list", items: [{ object: "store_territory", id: "USA", currency: "USD" }], next_page: null, url: "/v2/projects/proj18pzzkao/apps/app1a2b3c4d/store_territories" }),
+        ...v2Errors(401, 403, 404, 422),
+      } }),
+  },
+  [`${P}/apps/{app_id}/store_products/{store_identifier}/setup`]: {
+    get: op({ id: "getAppStoreProductSetup", tag: "Store prices and product editor", summary: "Read an App Store product's setup", security: SECRET, source: SOURCE, scopes: READ, extension: true,
+      parameters: [project, param("AppId"), { name: "store_identifier", in: "path", required: true, schema: str(), description: "The App Store product id." }],
+      description: `
+One App Store product as App Store Connect has it now, read live and changing nothing: its type, state and subscription group, its current price schedule, and its availability (the territories it is sold in and \`available_in_new_territories\`). Each part has a \`status\`: \`configured\`, \`not_configured\` (App Store Connect has none, such as a product made without availability) or \`no_access\` (the key may not read it), so an empty part is never mistaken for a permission problem. See [the guide](${GUIDE}#read-one-app-store-products-setup).
+
+404 \`resource_missing\` (\`param: store_identifier\`) when App Store Connect has no such product for the app. 422 for a Google Play app or a missing key.`,
+      responses: {
+        200: ok("The product's setup.", ref("AppStoreProductSetup"), {
+          object: "app_store_product_setup", app_id: "app1a2b3c4d", store_identifier: "pro_monthly", store_id: "6743920115", type: "subscription", display_name: "Pro Monthly", duration: "P1M",
+          store_state: "APPROVED", group: { id: "21000001", name: "Pro" },
+          price_schedule: { status: "configured", base_territory: null, prices: [{ territory: "USA", currency: "USD", customer_price: "9.99", start_date: null }], scheduled_territories: [], truncated: false },
+          availability: { status: "configured", available_in_new_territories: false, territory_count: 2, territories: ["GBR", "USA"], truncated: false },
+        }),
+        ...v2Errors(401, 403, 404, 422),
+      } }),
+  },
   [`${P}/product_edits`]: {
     get: op({ id: "listProductEdits", tag: "Store prices and product editor", summary: "List product files", security: SECRET, source: SOURCE, scopes: READ, extension: true,
       parameters: [project, appQuery("files")],
@@ -253,10 +340,13 @@ Rows whose price already matches the store are not changes. New values for the n
     post: op({ id: "updateProductEdit", tag: "Store prices and product editor", summary: "Change a product file's options", security: SECRET, source: SOURCE, scopes: WRITE, extension: true,
       parameters: [project, editId],
       description: `
-App Store files only, before the commit. \`preserve_current_price: true\` (the default) keeps existing subscribers on their current price when a subscription's price changes. \`false\` moves them to the new price too; Apple tells them about an increase first and asks some of them to agree ([Apple's rules](https://developer.apple.com/help/app-store-connect/manage-subscriptions/manage-pricing-for-auto-renewable-subscriptions)). In-app purchase prices are not affected.
+App Store files only, before the commit. Send one or both options.
 
-400 for a Google Play file. 409 \`invalid_request\` once the file is committed or when it has errors.`,
-      requestBody: body(obj({ preserve_current_price: bool() }, ["preserve_current_price"]), { preserve_current_price: false }),
+- \`preserve_current_price: true\` (the default) keeps existing subscribers on their current price when a subscription's price changes. \`false\` moves them to the new price too; Apple tells them about an increase first and asks some of them to agree ([Apple's rules](https://developer.apple.com/help/app-store-connect/manage-subscriptions/manage-pricing-for-auto-renewable-subscriptions)). In-app purchase prices are not affected.
+- \`availability\`: where the file's products are sold, set before any price on commit. \`{"mode": "all", "exclude": ["CHN"], "available_in_new_territories": false}\` sells in every current territory but one; \`{"mode": "selected", "territories": ["USA", "GBR"], ...}\` sells in those only. \`available_in_new_territories\` has no default. It applies to every new product, and with \`include_existing: true\` replaces the availability of the file's existing products too. \`null\` clears it. A file that creates App Store products cannot be committed until it is set. See [availability](${GUIDE}#app-store-files-choose-where-their-products-are-sold).
+
+400 for a Google Play file, a territory App Store Connect does not have, a choice with no territory left, or a missing \`available_in_new_territories\`. 409 \`invalid_request\` once the file is committed or when it has errors.`,
+      requestBody: body(obj({ preserve_current_price: bool(), availability: { oneOf: [ref("ProductEditAvailability"), { type: "null" }] } }, []), { availability: { mode: "all", exclude: ["CHN"], available_in_new_territories: false } }),
       responses: { 200: ok("The file.", ref("ProductEdit")), ...v2Errors(400, 401, 403, 404, 409) } }),
     delete: op({ id: "deleteProductEdit", tag: "Store prices and product editor", summary: "Discard a product file", security: SECRET, source: SOURCE, scopes: WRITE, extension: true,
       parameters: [project, editId],
@@ -272,13 +362,13 @@ Writes the file's pending changes to App Store Connect or Google Play, one produ
 - **App Store subscription prices:** the price point with exactly that customer price in that territory, then \`POST /v1/subscriptionPrices\` with \`preserveCurrentPrice\` from the file's options and no start date. A price with no price point fails, and the message names the two nearest App Store prices.
 - **App Store in-app purchase prices:** one \`POST /v1/inAppPurchasePriceSchedules\` per product with its base territory and every manual price: the ones it had plus the changed ones, so prices nobody changed stay.
 - **Google Play base plan prices:** one \`monetization.subscriptions.patch\` (\`updateMask=basePlans\`) per subscription with the changed regional prices; the rest of the subscription is sent back as read. New prices apply to new subscribers; existing subscribers keep theirs until you move them in Play Console ([Google's price changes](https://developer.android.com/google/play/billing/price-changes)).
-- **New products:** App Store subscriptions (in the subscription group named in \`group\`, created when it does not exist) and in-app purchases are created, then priced as above. Google Play subscriptions are created with their base plan and regional prices, or the base plan is added to an existing subscription, and each new base plan is activated. Every new product is added to the catalog, like an import.
+- **New products:** App Store subscriptions (in the subscription group named in \`group\`, created when it does not exist) and in-app purchases are created, then made available (\`POST /v1/subscriptionAvailabilities\` or \`POST /v1/inAppPurchaseAvailabilities\` with the file's \`availability\`), then priced as above. When availability fails, that product's prices are not written. Each App Store product's steps are in \`products\`. Google Play subscriptions are created with their base plan and regional prices, or the base plan is added to an existing subscription, and each new base plan is activated. Every new product is added to the catalog, like an import.
 
 Rows that share one store call share its outcome. A row whose store price already equals the new price succeeds without a write. When the store refuses the key, every remaining row fails with that message. The answer's \`status\` is \`committed\`, \`partially_committed\` or \`failed\`; afterwards RevenueDot reads the store again so the cached prices are current.
 
 One call writes for at most 20 seconds. When rows are left, it answers \`status: "committing"\`: call commit again until the status changes. Each call is in the audit log as \`product_edit_commit\`, and each row adds \`store_price_changed\` (each new product \`store_product_created\`) with the territory, the old and new price and the result.
 
-409 \`invalid_request\` when the file has errors or is already committed; 409 \`resource_locked_error\` while a commit of the same file, or of another file of the same app, runs. 422 \`unprocessable_entity_error\` when the app's key is missing.`,
+409 \`invalid_request\` when the file has errors or is already committed, when it creates App Store products and \`availability\` is not set (\`param: availability\`), or when it changes nothing and sets no availability; 409 \`resource_locked_error\` while a commit of the same file, or of another file of the same app, runs. 422 \`unprocessable_entity_error\` when the app's key is missing.`,
       responses: {
         200: ok("The file after this call, with each row's result.", ref("ProductEdit"), partialExample),
         ...v2Errors(401, 403, 404),
@@ -290,13 +380,13 @@ One call writes for at most 20 seconds. When rows are left, it answers \`status:
     post: op({ id: "retryProductEdit", tag: "Store prices and product editor", summary: "Retry the failed rows of a product file", security: SECRET, source: SOURCE, scopes: WRITE, extension: true,
       parameters: [project, editId],
       description: `
-Sets the failed rows back to pending and commits them again, like \`…/actions/commit\`. Rows that succeeded are not sent again. Products the first commit created are not created twice, and an App Store subscription row whose price is already in the store succeeds without a write. Logged as \`product_edit_retry\`.
+Sets the failed rows and App Store steps (create, availability) back to pending and commits them again, like \`…/actions/commit\`. Rows and steps that succeeded are not sent again. Products the first commit created are not created twice: availability and prices are finished on the same App Store product, and an App Store subscription row whose price is already in the store succeeds without a write. Logged as \`product_edit_retry\`.
 
-409 \`invalid_request\` when no row failed; 409 \`resource_locked_error\` while a commit of the file, or of another file of the same app, runs.`,
+409 \`invalid_request\` when no row or step failed; 409 \`resource_locked_error\` while a commit of the file, or of another file of the same app, runs.`,
       responses: {
         200: ok("The file after the retry.", ref("ProductEdit")),
         ...v2Errors(401, 403, 404),
-        409: err(409, "No row failed (`invalid_request`), or a commit of the file or of another file of the same app is running (`resource_locked_error`).", "invalid_request", "No row failed, so there is nothing to retry."),
+        409: err(409, "No row or step failed (`invalid_request`), or a commit of the file or of another file of the same app is running (`resource_locked_error`).", "invalid_request", "No row or step failed, so there is nothing to retry."),
         422: noKey,
       } }),
   },
