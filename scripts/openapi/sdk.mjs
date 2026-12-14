@@ -38,6 +38,13 @@ export const sdkPaths = {
       description: "Needs no API key. Use it for load balancer and uptime checks.",
       responses: { 200: ok("The server is up.", obj({ status: { type: "string", const: "ok" } }), { status: "ok" }) } }),
   },
+  "/v1/version": {
+    get: op({ id: "getVersion", tag: "Server", summary: "Running build's version and commit", security: NONE, source: "app.ts",
+      description: `
+Needs no API key. The source revision of the build that answers: the release tag it was made from, the full and short Git commit, when it was built, and the commit on GitHub. The values are set when the build is made (RevenueDot Cloud's deploy, the Docker image's build args), never looked up; each one the build lacks is \`"unknown"\` and \`commit_url\` is null. The dashboard shows it under Account settings → General → Build. A commit shown here is informational, not cryptographic proof of the running code.`,
+      responses: { 200: ok("The build.", obj({ version: str("The release tag, such as v2026.12.07, or unknown."), commit: str("The full 40-character commit SHA, or unknown."), commit_short: str("The first 7 characters of the commit, or unknown."), built_at: str("When the build was made (ISO 8601, UTC), or unknown."), commit_url: nstr("The commit on GitHub, or null when the commit is unknown.") }, ["version", "commit", "commit_short", "built_at", "commit_url"]),
+        { version: "v2026.12.07", commit: "4b474789c0ffee00112233445566778899aabbcc", commit_short: "4b47478", built_at: "2026-12-14T09:30:00.000Z", commit_url: "https://github.com/revenuedot/revenuedot/commit/4b474789c0ffee00112233445566778899aabbcc" }) } }),
+  },
   "/v1/health/connectivity": {
     get: op({ id: "getHealthConnectivity", tag: "Server", summary: "Connectivity probe", security: NONE, source: SDK,
       description: "Needs no API key. The iOS SDK probes it only with its internal API failover setting, which is off by default.",
