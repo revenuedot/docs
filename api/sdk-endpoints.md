@@ -13,9 +13,9 @@ Responses under `/v1` and `/rcbilling` are signed when the server has a signing 
 
 Base URL: your server, for example `http://localhost:8787` or `https://revenuedot.example.com`. The examples read `REVENUEDOT_URL`, `PUBLIC_KEY`, `SECRET_KEY` and `PROJECT_ID` from your shell.
 
-## Operations on this page (74)
+## Operations on this page (75)
 
-- **Server**: [Server name and docs link](#server-name-and-docs-link), [Health check](#health-check), [Connectivity probe](#connectivity-probe)
+- **Server**: [Server name and docs link](#server-name-and-docs-link), [Health check](#health-check), [Running build's version and commit](#running-builds-version-and-commit), [Connectivity probe](#connectivity-probe)
 - **Customer info**: [Get customer info](#get-customer-info)
 - **Receipts**: [Post a purchase or restore](#post-a-purchase-or-restore)
 - **Offerings (SDK)**: [Get offerings](#get-offerings), [Get offerings without a user](#get-offerings-without-a-user), [Test Store product details](#test-store-product-details)
@@ -78,6 +78,34 @@ Example 200 response:
 ```json
 {
   "status": "ok"
+}
+```
+
+### Running build's version and commit
+
+`GET /v1/version` · Auth: none
+
+Needs no API key. The source revision of the build that answers: the release tag it was made from, the full and short Git commit, when it was built, and the commit on GitHub. The values are set when the build is made (RevenueDot Cloud's deploy, the Docker image's build args), never looked up; each one the build lacks is `"unknown"` and `commit_url` is null. The dashboard shows it under Account settings → General → Build. A commit shown here is informational, not cryptographic proof of the running code.
+
+**Example request**
+
+```bash
+curl -s "$REVENUEDOT_URL/v1/version"
+```
+
+**Responses**
+
+- **200**: The build.
+
+Example 200 response:
+
+```json
+{
+  "version": "v2026.12.07",
+  "commit": "4b474789c0ffee00112233445566778899aabbcc",
+  "commit_short": "4b47478",
+  "built_at": "2026-12-14T09:30:00.000Z",
+  "commit_url": "https://github.com/revenuedot/revenuedot/commit/4b474789c0ffee00112233445566778899aabbcc"
 }
 ```
 
