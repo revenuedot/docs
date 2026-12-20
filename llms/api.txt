@@ -4952,7 +4952,8 @@ Example 200 response:
 Reads up to 25 App Store purchases from Apple by transaction id ([Get Transaction History](https://developer.apple.com/documentation/appstoreserverapi/get-transaction-history) and [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)) and saves each with Apple's current state. For subscribers Apple's notification history no longer names, such as yearly subscribers last billed more than 180 days ago. See [the guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md#older-yearly-subscribers-import-by-transaction-id).
 
 - A subscription chain gets its latest period and renewal state (grace period, billing retry, auto-renew, refund), and each earlier period's sale goes into the ledger once. Only the named purchase is saved, not the customer's other purchases.
-- Quiet, like the history import: no webhook, integration or first-sale email. Events are dated at Apple's dates; sales count as imported history. A chain that has ended gets its expiration, delivered nowhere.
+- History is quiet, like the history import: no webhook, integration or first-sale email. Events are dated at Apple's dates; sales count as imported history. A chain that has ended gets its expiration, delivered nowhere.
+- What Apple may still announce is news: a period billed in the last 7 days (Apple's retry window), or a change to the period RevenueDot already has (auto-renew, billing issue, refund), is applied as a notification would be and announced once.
 - The purchase stays with its current owner, unless that is an anonymous customer no app ever used, which is merged into `app_user_id`. A purchase RevenueDot does not know is created on `app_user_id`, else on the transaction's `appAccountToken`, else on a new anonymous customer.
 - Running it again changes nothing.
 
