@@ -3936,7 +3936,7 @@ RevenueDot has 42 charts in the dashboard under **Analytics > Charts**, with the
 |---|---|---|
 | <a id="revenue"></a>Revenue | `revenue` | Money received in each period: purchases, renewals and one-time purchases, plus ad revenue, minus refunds recorded in the period. **Transactions** counts paid purchases, renewals and one-time purchases; refunds do not reduce it. Selector `revenue_type`: `revenue` (gross), `revenue_net_of_taxes` (gross minus the tax inside each price, see [Taxes](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/charts.md#taxes)) or `proceeds` (net of taxes, minus the store commission). |
 | <a id="arr"></a>ARR | `arr` | MRR at the end of each period times 12. |
-| <a id="mrr"></a>MRR | `mrr` | At the end of each period, every paid subscription with access contributes its price normalised to one month: 1 day ×30, 3 days ×10, 1 week ×4, 2 weeks ×2, 4 weeks ×1, 1 month ×1, 2 months ×½, 3 months ×⅓, 6 months ×⅙, 1 year ×1/12. Cancelled subscriptions count until they expire; trials count zero. |
+| <a id="mrr"></a>MRR | `mrr` | At the end of each period, every paid subscription with access contributes its price normalised to one month: 1 day ×30, 3 days ×10, 1 week or 7 days ×4, 2 weeks ×2, 4 weeks ×1, 1 month ×1, 2 months ×½, 3 months ×⅓, 6 months ×⅙, 1 year ×1/12. Cancelled subscriptions count until they expire; trials count zero. |
 | <a id="mrr_movement"></a>MRR Movement | `mrr_movement` | New MRR (subscriptions that became paid), resubscription MRR, expansion MRR (a product change or renewal at a higher monthly value), churned MRR (subscriptions that lost paid access, net of billing recoveries) and contraction MRR. Churned and contraction are negative; the movement is their sum and equals MRR at the end of the period minus MRR at its start. |
 | <a id="non-subscription_purchases"></a>Non-subscription Purchases | `non-subscription_purchases` | One-time purchases (consumables, non-consumables, lifetime unlocks) per period. |
 | <a id="ad_revenue"></a>Ad Revenue | `ad_revenue` | Ad revenue the SDK reported (`rc_ads_ad_revenue` events), converted to USD at the date of each ad. |
@@ -4287,6 +4287,7 @@ sub_periods AS (
              WHEN p.duration ~ '^P\d+Y$' THEN 1.0 / (12 * substring(p.duration from '\d+')::numeric)
              WHEN p.duration ~ '^P\d+M$' THEN 1.0 / substring(p.duration from '\d+')::numeric
              WHEN p.duration ~ '^P\d+W$' THEN 4.0 / substring(p.duration from '\d+')::numeric
+             WHEN p.duration ~ '^P\d+D$' AND substring(p.duration from '\d+')::int % 7 = 0 THEN 28.0 / substring(p.duration from '\d+')::numeric
              WHEN p.duration ~ '^P\d+D$' THEN 30.0 / substring(p.duration from '\d+')::numeric
            END,
            30.0 / GREATEST(1, extract(epoch FROM l.expires_at - l.purchased_at) / 86400)) AS monthly_factor
@@ -4347,6 +4348,7 @@ sub_periods AS (
              WHEN p.duration ~ '^P\d+Y$' THEN 1.0 / (12 * substring(p.duration from '\d+')::numeric)
              WHEN p.duration ~ '^P\d+M$' THEN 1.0 / substring(p.duration from '\d+')::numeric
              WHEN p.duration ~ '^P\d+W$' THEN 4.0 / substring(p.duration from '\d+')::numeric
+             WHEN p.duration ~ '^P\d+D$' AND substring(p.duration from '\d+')::int % 7 = 0 THEN 28.0 / substring(p.duration from '\d+')::numeric
              WHEN p.duration ~ '^P\d+D$' THEN 30.0 / substring(p.duration from '\d+')::numeric
            END,
            30.0 / GREATEST(1, extract(epoch FROM l.expires_at - l.purchased_at) / 86400)) AS monthly_factor
@@ -4376,7 +4378,7 @@ GROUP BY pe.period ORDER BY pe.period;
 
 ```sql
 -- Monthly recurring revenue at the end of each period: each active paid subscription's USD price times its
--- duration's factor (1 day ×30, 1 week ×4, 1 month ×1, 3 months ×1/3, 1 year ×1/12 …).
+-- duration's factor (1 day ×30, 1 week or 7 days ×4, 1 month ×1, 3 months ×1/3, 1 year ×1/12 …).
 WITH periods AS (
   SELECT p AS period, LEAST(p + ('1 ' || :'resolution')::interval, :'end_date'::timestamptz AT TIME ZONE 'UTC', :'now'::timestamptz AT TIME ZONE 'UTC') AS period_end
   FROM generate_series(date_trunc(:'resolution', :'start_date'::timestamptz AT TIME ZONE 'UTC'),
@@ -4408,6 +4410,7 @@ sub_periods AS (
              WHEN p.duration ~ '^P\d+Y$' THEN 1.0 / (12 * substring(p.duration from '\d+')::numeric)
              WHEN p.duration ~ '^P\d+M$' THEN 1.0 / substring(p.duration from '\d+')::numeric
              WHEN p.duration ~ '^P\d+W$' THEN 4.0 / substring(p.duration from '\d+')::numeric
+             WHEN p.duration ~ '^P\d+D$' AND substring(p.duration from '\d+')::int % 7 = 0 THEN 28.0 / substring(p.duration from '\d+')::numeric
              WHEN p.duration ~ '^P\d+D$' THEN 30.0 / substring(p.duration from '\d+')::numeric
            END,
            30.0 / GREATEST(1, extract(epoch FROM l.expires_at - l.purchased_at) / 86400)) AS monthly_factor
@@ -4548,6 +4551,7 @@ sub_periods AS (
              WHEN p.duration ~ '^P\d+Y$' THEN 1.0 / (12 * substring(p.duration from '\d+')::numeric)
              WHEN p.duration ~ '^P\d+M$' THEN 1.0 / substring(p.duration from '\d+')::numeric
              WHEN p.duration ~ '^P\d+W$' THEN 4.0 / substring(p.duration from '\d+')::numeric
+             WHEN p.duration ~ '^P\d+D$' AND substring(p.duration from '\d+')::int % 7 = 0 THEN 28.0 / substring(p.duration from '\d+')::numeric
              WHEN p.duration ~ '^P\d+D$' THEN 30.0 / substring(p.duration from '\d+')::numeric
            END,
            30.0 / GREATEST(1, extract(epoch FROM l.expires_at - l.purchased_at) / 86400)) AS monthly_factor
