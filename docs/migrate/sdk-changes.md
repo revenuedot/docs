@@ -18,7 +18,7 @@ In **proxy mode** you add a few lines: set the proxy URL before `configure`, tur
 | Flutter web | Does not work | Works |
 | Proxy URL | Required: `https://api.revenuedot.app` for RevenueDot Cloud, or your own server | Not needed for RevenueDot Cloud (the default host); required when you self-host |
 
-**Keys:** if you ran the [importer](importer.md), each app keeps its RevenueCat public key, so the `apiKey` lines below stay as they are. Otherwise use the keys RevenueDot shows for each app.
+**Keys:** if you ran the [importer](importer.md), each app keeps its RevenueCat public key, so the `apiKey` lines below stay as they are. Otherwise use the keys RevenueDot shows for each app. To ship a RevenueDot key instead, issue one with [`POST /v2/projects/{project_id}/apps/{app_id}/public_api_keys`](../../api/rest-v2.md#apps): the RevenueCat key keeps working as a legacy key for builds already in users' hands.
 
 **Sync once:** `syncPurchases()` sends the device's store purchases to RevenueDot, so current subscribers keep access even where their history was not imported. On Google Play it also delivers any purchase token the importer could not find. Call it once, on the first launch after the update.
 

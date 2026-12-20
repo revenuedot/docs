@@ -5130,7 +5130,8 @@ paths:
       operationId: listPublicApiKeys
       tags:
         - Apps
-      summary: Get an app's public SDK key
+      summary: Get an app's public SDK keys
+      description: "The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`): earlier keys that still work for builds that ship them. Most apps have one key."
       security:
         - secretApiKey: []
         - dashboardSession: []
@@ -5139,7 +5140,7 @@ paths:
         - $ref: "#/components/parameters/AppId"
       responses:
         "200":
-          description: One key.
+          description: The current key, then any legacy keys.
           content:
             application/json:
               schema:
@@ -5174,6 +5175,7 @@ paths:
                     environment: sandbox
                     app_id: appvnrm0a5h
                     created_at: 1790800900758
+                    legacy: false
                 next_page: null
                 url: /v2/projects/proj18pzzkao/apps/appvnrm0a5h/public_api_keys
         "401":
@@ -5185,6 +5187,45 @@ paths:
       x-source: routes/v2/apps.ts
       x-scopes:
         - project_configuration:apps:read
+    post:
+      operationId: createPublicApiKey
+      tags:
+        - Apps
+      summary: Issue a new public SDK key
+      description: Gives the app a new public SDK key for the builds you ship next. The key it replaces keeps working as a legacy key, so app versions already in users' hands keep their purchases. Use it after the importer kept a RevenueCat key, so new builds carry a RevenueDot key. An app keeps its 20 newest legacy keys.
+      security:
+        - secretApiKey: []
+        - dashboardSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/AppId"
+      responses:
+        "201":
+          description: The new key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicApiKey"
+              example:
+                object: public_api_key
+                id: pk_appvnrm0a5h
+                key: appl_3f9c2b7e41d84a06b5e1c9d27a8f4e10
+                environment: production
+                app_id: appvnrm0a5h
+                created_at: 1790800900758
+                legacy: false
+        "401":
+          $ref: "#/components/responses/V2Error401"
+        "403":
+          $ref: "#/components/responses/V2Error403"
+        "404":
+          $ref: "#/components/responses/V2Error404"
+        "409":
+          $ref: "#/components/responses/V2Error409"
+      x-source: routes/v2/apps.ts
+      x-scopes:
+        - project_configuration:apps:read_write
+      x-revenuedot-extension: true
   /v2/projects/{project_id}/products:
     get:
       operationId: listProducts
@@ -51044,7 +51085,7 @@ paths:
       tags:
         - Migration import
       summary: Keep an app's existing SDK key
-      description: Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store.
+      description: Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store, and no other app may use the key. The key it replaces keeps working as a legacy key.
       security:
         - secretApiKey: []
         - dashboardSession: []
@@ -64916,6 +64957,9 @@ components:
           type: integer
           format: int64
           description: Creation time. Epoch milliseconds.
+        legacy:
+          type: boolean
+          description: "RevenueDot extension: an earlier key that still works for builds that ship it."
       required:
         - object
         - id
