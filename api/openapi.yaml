@@ -43348,6 +43348,231 @@ paths:
       x-scopes:
         - project_configuration:apps:read_write
       x-revenuedot-extension: true
+  /v2/projects/{project_id}/apps/{app_id}/apple_audit:
+    get:
+      operationId: getAppleAudit
+      tags:
+        - Apps
+      summary: Get the App Store audit
+      description: |-
+        The app's daily App Store audit: its latest 7 passes, newest first, and what the latest pass left different from Apple. See [the guide](../docs/guides/app-store.md#daily-audit-against-apple).
+
+        Once a UTC day every production subscription chain the app stores is read from Apple ([Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)) and compared field by field; chains Apple knows that RevenueDot lacks are imported; each difference is healed from Apple, quietly (no webhook or integration, the chain's missing periods and refunds go into the sales ledger), and read again. `latest.remaining` 0 means RevenueDot holds exactly Apple's state.
+      security:
+        - secretApiKey: []
+        - dashboardSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/AppId"
+      responses:
+        "200":
+          description: The audit.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                      - apple_audit
+                  app_id:
+                    type: string
+                  latest:
+                    oneOf:
+                      - $ref: "#/components/schemas/AppleAuditRun"
+                      - type: "null"
+                  runs:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AppleAuditRun"
+                  open_findings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AppleAuditFinding"
+                    description: The latest pass's findings not healed, oldest first (up to 200).
+                required:
+                  - object
+                  - app_id
+                  - latest
+                  - runs
+                  - open_findings
+              example:
+                object: apple_audit
+                app_id: app1a2b3c4d
+                latest:
+                  object: apple_audit_run
+                  id: aar_7d2k9x3m1q8w4c5v
+                  app_id: app1a2b3c4d
+                  day: 2026-12-21
+                  trigger: daily
+                  status: done
+                  phase: done
+                  checked: 35980
+                  with_differences: 4
+                  healed: 4
+                  remaining: 0
+                  missing: 1
+                  missing_imported: 1
+                  errors: 0
+                  differences_by_field:
+                    period_type: 2
+                    offer_type: 2
+                    status: 1
+                    billing_issue: 1
+                    missing_chain: 1
+                  apple_calls: 36012
+                  last_error: null
+                  created_at: 1797811200000
+                  started_at: 1797811260000
+                  finished_at: 1797814800000
+                runs:
+                  - object: apple_audit_run
+                    id: aar_7d2k9x3m1q8w4c5v
+                    app_id: app1a2b3c4d
+                    day: 2026-12-21
+                    trigger: daily
+                    status: done
+                    phase: done
+                    checked: 35980
+                    with_differences: 4
+                    healed: 4
+                    remaining: 0
+                    missing: 1
+                    missing_imported: 1
+                    errors: 0
+                    differences_by_field:
+                      period_type: 2
+                      offer_type: 2
+                      status: 1
+                      billing_issue: 1
+                      missing_chain: 1
+                    apple_calls: 36012
+                    last_error: null
+                    created_at: 1797811200000
+                    started_at: 1797811260000
+                    finished_at: 1797814800000
+                open_findings: []
+        "401":
+          $ref: "#/components/responses/V2Error401"
+        "403":
+          $ref: "#/components/responses/V2Error403"
+        "404":
+          $ref: "#/components/responses/V2Error404"
+      x-source: routes/v2/apple-history.ts
+      x-scopes:
+        - project_configuration:apps:read
+      x-revenuedot-extension: true
+  /v2/projects/{project_id}/apps/{app_id}/actions/run_apple_audit:
+    post:
+      operationId: runAppleAudit
+      tags:
+        - Apps
+      summary: Run the App Store audit now
+      description: |-
+        Starts a pass of the App Store audit now, or returns the one running, and works on it for up to 20 seconds in the request; the background job carries on with the rest. Follow it with `GET /v2/projects/{project_id}/apps/{app_id}/apple_audit`. See [the guide](../docs/guides/app-store.md#daily-audit-against-apple).
+
+        202 with the new pass. 200 with the pass already running (`queued: false`). 422 `unprocessable_entity_error` when the app has no In-App Purchase key; 400 for an app that is not an App Store app.
+      security:
+        - secretApiKey: []
+        - dashboardSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/AppId"
+      responses:
+        "200":
+          description: A pass is already running.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/AppleAuditRun"
+                  - type: object
+                    properties:
+                      queued:
+                        type: boolean
+                        enum:
+                          - false
+                    required:
+                      - queued
+              example:
+                object: apple_audit_run
+                id: aar_7d2k9x3m1q8w4c5v
+                app_id: app1a2b3c4d
+                day: 2026-12-21
+                trigger: daily
+                status: running
+                phase: chains
+                checked: 35980
+                with_differences: 4
+                healed: 4
+                remaining: 0
+                missing: 1
+                missing_imported: 1
+                errors: 0
+                differences_by_field:
+                  period_type: 2
+                  offer_type: 2
+                  status: 1
+                  billing_issue: 1
+                  missing_chain: 1
+                apple_calls: 36012
+                last_error: null
+                created_at: 1797811200000
+                started_at: 1797811260000
+                finished_at: null
+                queued: false
+        "202":
+          description: A pass was started.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/AppleAuditRun"
+                  - type: object
+                    properties:
+                      queued:
+                        type: boolean
+                        enum:
+                          - true
+                    required:
+                      - queued
+              example:
+                object: apple_audit_run
+                id: aar_7d2k9x3m1q8w4c5v
+                app_id: app1a2b3c4d
+                day: 2026-12-21
+                trigger: api
+                status: running
+                phase: chains
+                checked: 120
+                with_differences: 0
+                healed: 0
+                remaining: 0
+                missing: 0
+                missing_imported: 0
+                errors: 0
+                differences_by_field: {}
+                apple_calls: 121
+                last_error: null
+                created_at: 1797811200000
+                started_at: 1797811260000
+                finished_at: null
+                queued: true
+        "400":
+          $ref: "#/components/responses/V2Error400"
+        "401":
+          $ref: "#/components/responses/V2Error401"
+        "403":
+          $ref: "#/components/responses/V2Error403"
+        "404":
+          $ref: "#/components/responses/V2Error404"
+        "422":
+          $ref: "#/components/responses/V2Error422"
+      x-source: routes/v2/apple-history.ts
+      x-scopes:
+        - project_configuration:apps:read_write
+      x-revenuedot-extension: true
   /v2/projects/{project_id}/actions/transfer_ownership:
     post:
       operationId: transferProjectOwnership
@@ -70248,6 +70473,201 @@ components:
         - environment
         - counts
         - items
+    AppleAuditRun:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+            - apple_audit_run
+        id:
+          type: string
+          description: Pass id (aar_...).
+        app_id:
+          type: string
+        day:
+          type: string
+          description: The UTC day the pass is for (YYYY-MM-DD).
+        trigger:
+          type: string
+          enum:
+            - daily
+            - api
+          description: "`daily`: started by the background job once a UTC day. `api`: asked for with `POST …/actions/run_apple_audit`."
+        status:
+          type: string
+          enum:
+            - running
+            - done
+            - failed
+          description: "`failed`: Apple refused the app's In-App Purchase key, or the pass kept failing (see `last_error`)."
+        phase:
+          type: string
+          enum:
+            - history
+            - chains
+            - recheck
+            - done
+          description: "`history`: Apple's notifications of the last 48 hours. `chains`: the stored chains. `recheck`: what is still different, read and healed once more."
+        checked:
+          type: integer
+          description: Stored production chains read from Apple.
+        with_differences:
+          type: integer
+          description: Chains that differed from Apple when read (before healing).
+        healed:
+          type: integer
+          description: Of those, chains with no difference left after healing.
+        remaining:
+          type: integer
+          description: Chains (and missing ones) still different from Apple. 0 means RevenueDot holds exactly Apple's state.
+        missing:
+          type: integer
+          description: "Chains Apple knows that RevenueDot had not stored: other chains of a status answer, and purchases in the last 48 hours of notifications."
+        missing_imported:
+          type: integer
+          description: Of those, imported.
+        errors:
+          type: integer
+          description: Chains Apple could not answer for (they count in `remaining`).
+        differences_by_field:
+          type: object
+          additionalProperties:
+            type: integer
+          description: "Differences found, by field, before healing: access, status, product_id, expires_date, refunded_at, ownership, transaction_id, original_transaction_id, period_type, offer_type, price, billing_issue, grace_period_expires_date, auto_renew, auto_renew_product, duplicate_rows, chain, missing_chain."
+        apple_calls:
+          type: integer
+          description: Calls to the App Store Server API.
+        last_error:
+          type:
+            - string
+            - "null"
+          description: "The last problem: Apple's rate limit (the pass waits as Apple asks), an outage, or the key."
+        created_at:
+          type: integer
+          format: int64
+          description: undefined Epoch milliseconds.
+        started_at:
+          type:
+            - integer
+            - "null"
+          format: int64
+          description: undefined Epoch milliseconds, or null.
+        finished_at:
+          type:
+            - integer
+            - "null"
+          format: int64
+          description: undefined Epoch milliseconds, or null.
+      required:
+        - object
+        - id
+        - app_id
+        - day
+        - trigger
+        - status
+        - phase
+        - checked
+        - with_differences
+        - healed
+        - remaining
+        - missing
+        - missing_imported
+        - errors
+        - differences_by_field
+        - apple_calls
+        - last_error
+        - created_at
+        - started_at
+        - finished_at
+    AppleAuditFinding:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+            - apple_audit_finding
+        id:
+          type: string
+          description: Finding id (aaf_...).
+        run_id:
+          type: string
+        original_transaction_id:
+          type: string
+        subscription_id:
+          type:
+            - string
+            - "null"
+          description: The stored chain, when there is one.
+        kind:
+          type: string
+          enum:
+            - diff
+            - missing
+            - absent
+            - duplicate
+            - error
+          description: "`diff`: fields differ. `missing`: Apple knows the chain, RevenueDot did not. `absent`: a stored production chain Apple does not know. `duplicate`: several rows hold the chain. `error`: Apple could not answer for it."
+        apple_status:
+          type:
+            - integer
+            - "null"
+          description: "Apple's status: 1 active, 2 expired, 3 billing retry, 4 billing grace period, 5 revoked."
+        differences:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              stored: {}
+              apple: {}
+            required:
+              - field
+              - stored
+              - apple
+          description: "What differed when found: the stored value and Apple's."
+        remaining:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              stored: {}
+              apple: {}
+            required:
+              - field
+              - stored
+              - apple
+          description: What still differs after healing; empty when healed.
+        healed:
+          type: boolean
+        error:
+          type:
+            - string
+            - "null"
+        attempts:
+          type: integer
+          description: Times the pass read and healed it (2 after the recheck).
+        created_at:
+          type: integer
+          format: int64
+          description: undefined Epoch milliseconds.
+      required:
+        - object
+        - id
+        - run_id
+        - original_transaction_id
+        - subscription_id
+        - kind
+        - apple_status
+        - differences
+        - remaining
+        - healed
+        - error
+        - attempts
+        - created_at
     EnterpriseStatus:
       type: object
       properties:
