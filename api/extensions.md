@@ -11,7 +11,7 @@ These endpoints exist only in RevenueDot. They use the same auth, errors and lis
 
 Base URL: your server, for example `http://localhost:8787` or `https://revenuedot.example.com`. The examples read `REVENUEDOT_URL`, `PUBLIC_KEY`, `SECRET_KEY` and `PROJECT_ID` from your shell.
 
-## Operations on this page (302)
+## Operations on this page (303)
 
 - **Dashboard auth**: [Whether sign-up is open](#whether-sign-up-is-open), [Create a dashboard account](#create-a-dashboard-account), [Sign in](#sign-in), [Sign out](#sign-out), [The signed-in user and their projects](#the-signed-in-user-and-their-projects), [Update account settings](#update-account-settings), [Email a password reset link](#email-a-password-reset-link), [Check a password reset link](#check-a-password-reset-link), [Set a new password from a reset link](#set-a-new-password-from-a-reset-link), [Confirm an email address](#confirm-an-email-address), [Send a new confirmation email](#send-a-new-confirmation-email), [Look up an invite](#look-up-an-invite), [Accept an invite](#accept-an-invite)
 - **Account settings**: [Finish a sign-in with a two-factor code](#finish-a-sign-in-with-a-two-factor-code), [Sign out of every session](#sign-out-of-every-session), [Change the account's email](#change-the-accounts-email), [Cancel a waiting email change](#cancel-a-waiting-email-change), [Confirm an email change](#confirm-an-email-change), [Change the password](#change-the-password), [List signed-in sessions](#list-signed-in-sessions), [Sign out one session](#sign-out-one-session), [Sign out every other session](#sign-out-every-other-session), [Start two-factor setup](#start-two-factor-setup), [Turn two-factor authentication on](#turn-two-factor-authentication-on), [Turn two-factor authentication off](#turn-two-factor-authentication-off), [Make new recovery codes](#make-new-recovery-codes), [List OAuth tokens you granted](#list-oauth-tokens-you-granted), [Revoke an OAuth token](#revoke-an-oauth-token), [List connected Stripe accounts](#list-connected-stripe-accounts), [List your projects with role and plan](#list-your-projects-with-role-and-plan), [What deleting the account would do](#what-deleting-the-account-would-do), [Delete the account](#delete-the-account), [Get notification choices](#get-notification-choices), [Open an email's unsubscribe link](#open-an-emails-unsubscribe-link), [Unsubscribe from one email](#unsubscribe-from-one-email), [Open a product email's unsubscribe link](#open-a-product-emails-unsubscribe-link), [Unsubscribe from product emails](#unsubscribe-from-product-emails), [Open a welcome email's path link](#open-a-welcome-emails-path-link), [Record that the reader is switching from RevenueCat](#record-that-the-reader-is-switching-from-revenuecat), [Open a one-click answer link from an email](#open-a-one-click-answer-link-from-an-email), [Record a one-click answer from an email](#record-a-one-click-answer-from-an-email), [Choose a project's emails](#choose-a-projects-emails), [The display currency's exchange rate](#the-display-currencys-exchange-rate)
@@ -39,7 +39,7 @@ Base URL: your server, for example `http://localhost:8787` or `https://revenuedo
 - **Dashboard data**: [Daily history of an overview metric](#daily-history-of-an-overview-metric), [Dashboard rows for customers](#dashboard-rows-for-customers), [Overview cards summed across your projects](#overview-cards-summed-across-your-projects), [Transactions across your projects](#transactions-across-your-projects)
 - **Data moves**: [List the project's exports](#list-the-projects-exports), [Export the whole project](#export-the-whole-project), [Get the latest export](#get-the-latest-export), [Get an export](#get-an-export), [Delete an export's files now](#delete-an-exports-files-now), [Do the next slice of an export now](#do-the-next-slice-of-an-export-now), [Download an archive](#download-an-archive), [Get the project's move state](#get-the-projects-move-state), [Move the project to another server (run by this server)](#move-the-project-to-another-server-run-by-this-server), [Do the next step of the move now](#do-the-next-step-of-the-move-now), [Switch to the target](#switch-to-the-target), [Pause writes for the last copy](#pause-writes-for-the-last-copy), [Forward the paused project to its new server](#forward-the-paused-project-to-its-new-server), [Serve the project here again](#serve-the-project-here-again), [Create an import token (Receive a project)](#create-an-import-token-receive-a-project), [List your moves into this server](#list-your-moves-into-this-server), [Check or start loading an archive](#check-or-start-loading-an-archive), [Get an import](#get-an-import), [List the project's collaborators to invite](#list-the-projects-collaborators-to-invite), [Verify the copy](#verify-the-copy), [Put the project live here](#put-the-project-live-here)
 - **Cloud billing**: [The account's plan, go-live stage, usage and invoices](#the-accounts-plan-go-live-stage-usage-and-invoices), [Start Pro with Stripe Checkout](#start-pro-with-stripe-checkout), [Open the Stripe Customer Portal](#open-the-stripe-customer-portal), [Webhook of RevenueDot's own Stripe account](#webhook-of-revenuedots-own-stripe-account)
-- **Migration import**: [Import customers with their purchases](#import-customers-with-their-purchases), [Keep an app's existing SDK key](#keep-an-apps-existing-sdk-key), [What still needs attention after an import](#what-still-needs-attention-after-an-import)
+- **Migration import**: [Import customers with their purchases](#import-customers-with-their-purchases), [Keep an app's existing SDK key](#keep-an-apps-existing-sdk-key), [List store subscriptions with their owners](#list-store-subscriptions-with-their-owners), [What still needs attention after an import](#what-still-needs-attention-after-an-import)
 - **Web billing**: [List web discounts with their settings](#list-web-discounts-with-their-settings), [Get the Web page: providers and checklist](#get-the-web-page-providers-and-checklist), [Get a Stripe app's web config](#get-a-stripe-apps-web-config), [Save a Stripe app's web config](#save-a-stripe-apps-web-config), [List a Stripe app's web products](#list-a-stripe-apps-web-products), [Create a web product in Stripe](#create-a-web-product-in-stripe), [Get the project's web address and custom domain](#get-the-projects-web-address-and-custom-domain), [Change the project's slug or custom domain](#change-the-projects-slug-or-custom-domain), [Check the custom domain's DNS records](#check-the-custom-domains-dns-records)
 - **Stripe Connect**: [Get a Stripe app's Connect status](#get-a-stripe-apps-connect-status), [Start connecting a Stripe account](#start-connecting-a-stripe-account), [Finish connecting (from the callback page)](#finish-connecting-from-the-callback-page), [Disconnect the Stripe account](#disconnect-the-stripe-account)
 - **Purchase links**: [List purchase links](#list-purchase-links), [Create a purchase link](#create-a-purchase-link), [Get a purchase link](#get-a-purchase-link), [Update a purchase link](#update-a-purchase-link), [Delete a purchase link](#delete-a-purchase-link)
@@ -9200,6 +9200,7 @@ Google subscriptions without `purchase_token` are keyed `needs_token_refresh:<or
 | `customers[].purchases[].country` | string or null | no |  |
 | `emit_events` | boolean | no | Default false. |
 | `resolve_store_ids` | boolean | no | Default true: use the app's store credentials to confirm Apple ids and find Google tokens. |
+| `keep_stored` | boolean | no | Default false. True writes only the customer's ids and attributes; a stored subscription or purchase of the customer held by a customer no app ever used merges that customer into the imported one. Nothing else about subscriptions or purchases changes; ones not stored are skipped. |
 
 **Example request**
 
@@ -9269,6 +9270,67 @@ curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/import/apps/$APP_ID/pub
 - **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
 - **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
 - **409**: It already exists, or it conflicts with another object. Returns [V2Error](#v2error).
+
+### List store subscriptions with their owners
+
+`GET /v2/projects/{project_id}/import/store_chains` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `customer_information:customers:read`
+
+Production App Store and Google Play subscriptions in the project, in id order, each with its owner's app user ids. `npx revenuedot import owners` reads it to find each subscription's customer in RevenueCat. Read-only.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+
+**Query parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `access_since` | integer | no | Milliseconds since 1970: only subscriptions whose access runs past this time, or never ends. Default: all. |
+| `limit` | integer | no | Default 500, at most 1000. |
+| `starting_after` | string | no | Id of the last item of the previous page. Use `next_page` instead of building it. |
+
+**Example request**
+
+```bash
+curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/import/store_chains" -H "Authorization: Bearer $SECRET_KEY"
+```
+
+**Responses**
+
+- **200**: A page of store subscriptions.
+- **400**: The request is invalid. Returns [V2Error](#v2error).
+- **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
+
+Example 200 response:
+
+```json
+{
+  "object": "list",
+  "items": [
+    {
+      "object": "store_chain",
+      "id": "sub_7f3k2",
+      "store": "app_store",
+      "product_identifier": "pro_annual",
+      "store_key": "2000000612345678",
+      "original_transaction_id": "2000000612345678",
+      "store_transaction_id": "2000000712345678",
+      "access_ends_at": 1798761600000,
+      "customer_id": "cus_a1b2c3",
+      "app_user_ids": [
+        "$RCAnonymousID:0f1e2d3c4b5a69788796a5b4c3d2e1f0"
+      ],
+      "owner_seen_in_app": false
+    }
+  ],
+  "next_page": null,
+  "url": "/v2/projects/proj1a2b3c4d/import/store_chains"
+}
+```
 
 ### What still needs attention after an import
 

@@ -51145,6 +51145,9 @@ paths:
                 resolve_store_ids:
                   type: boolean
                   description: "Default true: use the app's store credentials to confirm Apple ids and find Google tokens."
+                keep_stored:
+                  type: boolean
+                  description: Default false. True writes only the customer's ids and attributes; a stored subscription or purchase of the customer held by a customer no app ever used merges that customer into the imported one. Nothing else about subscriptions or purchases changes; ones not stored are skipped.
               required:
                 - customers
             example:
@@ -51243,6 +51246,129 @@ paths:
       x-source: routes/v2/import.ts
       x-scopes:
         - project_configuration:apps:read_write
+      x-revenuedot-extension: true
+  /v2/projects/{project_id}/import/store_chains:
+    get:
+      operationId: listImportStoreChains
+      tags:
+        - Migration import
+      summary: List store subscriptions with their owners
+      description: Production App Store and Google Play subscriptions in the project, in id order, each with its owner's app user ids. `npx revenuedot import owners` reads it to find each subscription's customer in RevenueCat. Read-only.
+      security:
+        - secretApiKey: []
+        - dashboardSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - name: access_since
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: "Milliseconds since 1970: only subscriptions whose access runs past this time, or never ends. Default: all."
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+          description: Default 500, at most 1000.
+        - $ref: "#/components/parameters/StartingAfter"
+      responses:
+        "200":
+          description: A page of store subscriptions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - object
+                  - items
+                  - next_page
+                  - url
+                properties:
+                  object:
+                    type: string
+                    const: list
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        object:
+                          type: string
+                          const: store_chain
+                        id:
+                          type: string
+                        store:
+                          type: string
+                          enum:
+                            - app_store
+                            - mac_app_store
+                            - play_store
+                        product_identifier:
+                          type: string
+                        store_key:
+                          type: string
+                          description: "App Store: the original transaction id. Google Play: the purchase token."
+                        original_transaction_id:
+                          type:
+                            - string
+                            - "null"
+                        store_transaction_id:
+                          type:
+                            - string
+                            - "null"
+                        access_ends_at:
+                          type:
+                            - integer
+                            - "null"
+                          description: When access ends (the grace period end when later), or null for none.
+                        customer_id:
+                          type: string
+                        app_user_ids:
+                          type: array
+                          items:
+                            type: string
+                        owner_seen_in_app:
+                          type: boolean
+                          description: False for a customer no app has ever used, such as one an Apple history import made.
+                  next_page:
+                    type:
+                      - string
+                      - "null"
+                    description: Path of the next page, or null on the last page.
+                  url:
+                    type: string
+                    description: Path of this list.
+              example:
+                object: list
+                items:
+                  - object: store_chain
+                    id: sub_7f3k2
+                    store: app_store
+                    product_identifier: pro_annual
+                    store_key: "2000000612345678"
+                    original_transaction_id: "2000000612345678"
+                    store_transaction_id: "2000000712345678"
+                    access_ends_at: 1798761600000
+                    customer_id: cus_a1b2c3
+                    app_user_ids:
+                      - $RCAnonymousID:0f1e2d3c4b5a69788796a5b4c3d2e1f0
+                    owner_seen_in_app: false
+                next_page: null
+                url: /v2/projects/proj1a2b3c4d/import/store_chains
+        "400":
+          $ref: "#/components/responses/V2Error400"
+        "401":
+          $ref: "#/components/responses/V2Error401"
+        "403":
+          $ref: "#/components/responses/V2Error403"
+        "404":
+          $ref: "#/components/responses/V2Error404"
+      x-source: routes/v2/import.ts
+      x-scopes:
+        - customer_information:customers:read
       x-revenuedot-extension: true
   /v2/projects/{project_id}/import/status:
     get:

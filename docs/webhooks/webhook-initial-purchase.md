@@ -23,6 +23,7 @@ The RevenueDot webhook event INITIAL_PURCHASE means a customer bought a subscrip
 ## When it is sent
 
 - A subscription chain that RevenueDot has not seen before is recorded, from the SDK, a store notification (when new purchases are tracked), an import or a web checkout.
+- An App Store chain first seen more than 7 days after its current period began (an app restoring purchases from years ago, an annual subscriber who bought before the switch to RevenueDot) is recorded in the customer's history but sent to no webhook or integration, so no partner counts an old sale as new. Its EXPIRATION, when access ended long before, is recorded the same way; a refund made in the last 7 days is still sent. Other stores, promotional grants and Family Sharing are unaffected.
 - `period_type` is `TRIAL` for a free trial and `INTRO` for a paid introductory offer; `NORMAL` otherwise.
 - It is sent once per chain. A lapsed customer who comes back gets `RENEWAL`, not a second `INITIAL_PURCHASE`.
 

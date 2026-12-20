@@ -22,6 +22,7 @@ The RevenueDot webhook event NON_RENEWING_PURCHASE means a customer made a one-t
 ## When it is sent
 
 - A one-time transaction is recorded for the first time.
+- An App Store purchase first seen more than 7 days after it was made (an app restoring old purchases) is recorded in the customer's history but sent to no webhook or integration; a refund of it made in the last 7 days is still sent.
 - Consumables, non-consumables, non-renewing subscriptions and lifetime products all use this type.
 - A refund of it is a `CANCELLATION` with `cancel_reason: CUSTOMER_SUPPORT`.
 
