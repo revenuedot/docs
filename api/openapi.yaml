@@ -1970,13 +1970,45 @@ paths:
       operationId: getRemoteConfig
       tags:
         - SDK support
-      summary: Remote config fallback (none)
-      description: The SDK's JSON fallback host path, never used with a proxy URL. Answers 204.
+      summary: "Remote config fallback: the same configuration as JSON"
+      description: |-
+        The SDKs' fallback when `POST /v1/config/{domain}` fails with a server or network error and no configuration is cached (never with a proxy URL).
+        Answers the configuration JSON alone (element 0 of the POST's RC Container) as `application/json`, with no blob inline: the SDK downloads blobs from
+        `/blobs/{blob_ref}`, as the `sources` topic says. Signed over the whole body, without a nonce.
       security:
         - publicApiKey: []
       responses:
-        "204":
-          description: No config.
+        "200":
+          description: The configuration.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  domain:
+                    type: string
+                  manifest:
+                    type: string
+                  active_topics:
+                    type: array
+                    items:
+                      type: string
+                  prefetch_blobs:
+                    type: array
+                    items:
+                      type: string
+                  topics:
+                    type: object
+                    properties: {}
+              example:
+                domain: app
+                manifest: v1.Qm9vdHN0cmFw
+                active_topics:
+                  - sources
+                  - ui_config
+                  - workflows
+                prefetch_blobs: []
+                topics: {}
       x-source: routes/sdk.ts
     post:
       operationId: postRemoteConfig
