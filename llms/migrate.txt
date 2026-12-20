@@ -139,7 +139,7 @@ One more flag exists for testing and is not in `--help`: `--rc-url <url>` (Reven
 
 A key passed as `--rc-key` or `--to-key` stays in your shell history, so prefer the prompt or the variable. A flag wins over its variable, and either one skips the prompt. `REVENUECAT_PROJECT_ID` and `REVENUEDOT_URL` work the same way for `--rc-project` and `--to`.
 
-**Exit codes:** `0` success; `1` failure, or differences found by `import verify`; `2` wrong usage, such as a missing flag, a missing key without a terminal, or a public key passed as `--rc-key`; `130` cancelled with Ctrl+C at a key prompt.
+**Exit codes:** `0` success; `1` failure, or differences found by `import verify`, or a customer list `import verify` had to cut short (the reason is under Warnings, `warnings` in `--json`; with no differences the report starts with "Incomplete"); `2` wrong usage, such as a missing flag, a missing key without a terminal, or a public key passed as `--rc-key`; `130` cancelled with Ctrl+C at a key prompt.
 
 Source: [`packages/importer/src/cli.ts`](https://github.com/revenuedot/revenuedot/blob/main/packages/importer/src/cli.ts).
 
@@ -190,7 +190,7 @@ That is how RevenueDot recognises the imported subscription when the store or th
 ```bash
 npx revenuedot import verify --rc-project proj... --to https://revenuedot.example.com
 ```
-For every customer it compares the active entitlements (by identifier), their expiry dates, and how many subscriptions give access. It prints totals for customers, active subscriptions and active entitlements on both sides, then each difference, and exits with `1` when there is one. Purchases made since the last import show up as differences: run the import again, then verify again. `--limit` and `--concurrency` work here too.
+For every customer it compares the active entitlements (by identifier), their expiry dates, and how many subscriptions give access. It prints totals for customers, active subscriptions and active entitlements on both sides, then each difference, and exits with `1` when there is one, or when a customer list had to be cut short (the reason is under Warnings, `warnings` in `--json`; with no differences the report starts with "Incomplete"). Purchases made since the last import show up as differences: run the import again, then verify again. `--limit` and `--concurrency` work here too.
 
 ## Bring over the customer behind each store subscription
 ```bash
