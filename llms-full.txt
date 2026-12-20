@@ -814,7 +814,7 @@ Every purchase and every event carries an **environment**: `sandbox` or `product
 | Source | Environment |
 |---|---|
 | App Store sandbox accounts and TestFlight | `sandbox` (from Apple's signed transaction) |
-| StoreKit testing in Xcode | `sandbox`, accepted only when the app has the StoreKit test certificate (`xcode_certificate`) |
+| StoreKit testing in Xcode | `sandbox`, accepted only when the app has the StoreKit test certificate (`xcode_certificate`); StoreKit 1 receipts also need `allow_xcode_storekit1_receipts` |
 | Google Play license testers and test tracks | `sandbox` (Google's test purchase flag) |
 | The RevenueDot [Test Store](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/test-store.md) (`test_` keys) | always `sandbox` |
 | Real purchases | `production` |
@@ -42306,7 +42306,7 @@ The purchases SDK raises invalidReceiptError (code 8) when the backend rejects t
 ## Fix
 
 1. Compare the app's `bundle_id` or `package_name` on the server with the build you test.
-2. For StoreKit testing in Xcode, add the public certificate from your `.storekit` file as the app's `xcode_certificate` credential.
+2. For StoreKit testing in Xcode, save the certificate that signs your test purchases as the app's `xcode_certificate` credential: the x5c root of a test transaction's JWS for StoreKit 2, or the `.storekit` file's public certificate for StoreKit 1 receipts, which also need `allow_xcode_storekit1_receipts`.
 3. Read the server message in the underlying error; the 7103 message names the cause.
 4. Run the credential check on the app page: a wrong App Store key or Google service account is a server setup problem, not a bad receipt.
 
@@ -50542,8 +50542,8 @@ Sandbox transactions are signed by Apple, so RevenueDot verifies them like produ
 ## StoreKit testing in Xcode
 Xcode signs local test transactions with its own certificate, not Apple's ([Apple docs](https://developer.apple.com/documentation/xcode/setting-up-storekit-testing-in-xcode)). RevenueDot refuses them with code 7103 until you give it that certificate:
 
-1. Open your `.storekit` configuration file in Xcode and choose **Editor → Save Public Certificate**.
-2. Store the certificate on the app as the `xcode_certificate` credential. PEM text or base64 DER both work:
+1. Get the certificate that signs your test purchases. For StoreKit 2 (the SDK's default) it is the root certificate in the `x5c` header of a test transaction's JWS; each simulator has its own. For StoreKit 1 receipts it is Xcode's "StoreKit" certificate from **Editor → Save Public Certificate** in the `.storekit` editor, and the app also needs `allow_xcode_storekit1_receipts` set to `true`, because every copy of Xcode can sign those receipts ([sandbox testing](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/sandbox-testing.md#storekit-testing-in-xcode)).
+2. Store the certificate on the app as the `xcode_certificate` credential. PEM text (one or more certificates) or base64 DER works:
    ```bash
    CERT=$(base64 < StoreKitTestCertificate.cer | tr -d '\n')
    curl -s -X POST http://localhost:8787/v2/projects/$PROJECT_ID/apps/$APP_ID \

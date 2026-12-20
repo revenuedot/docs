@@ -11,7 +11,7 @@ Every purchase and every event carries an **environment**: `sandbox` or `product
 | Source | Environment |
 |---|---|
 | App Store sandbox accounts and TestFlight | `sandbox` (from Apple's signed transaction) |
-| StoreKit testing in Xcode | `sandbox`, accepted only when the app has the StoreKit test certificate (`xcode_certificate`) |
+| StoreKit testing in Xcode | `sandbox`, accepted only when the app has the StoreKit test certificate (`xcode_certificate`); StoreKit 1 receipts also need `allow_xcode_storekit1_receipts` |
 | Google Play license testers and test tracks | `sandbox` (Google's test purchase flag) |
 | The RevenueDot [Test Store](../guides/test-store.md) (`test_` keys) | always `sandbox` |
 | Real purchases | `production` |
