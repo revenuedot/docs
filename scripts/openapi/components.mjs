@@ -181,6 +181,7 @@ export const schemas = {
   PublicApiKey: obj({
     object: { type: "string", const: "public_api_key" }, id: str(), key: str("The key the SDK sends (appl_, goog_, test_ ...)."),
     environment: en(["production", "sandbox"]), app_id: str(), created_at: ms("Creation time."),
+    legacy: { type: "boolean", description: "RevenueDot extension: an earlier key that still works for builds that ship it." },
   }, ["object", "id", "key", "environment", "app_id", "created_at"]),
   Product: obj({
     object: { type: "string", const: "product" }, id: str("Product id (prod...)."),
@@ -349,6 +350,7 @@ export const schemas = {
     last_forward: { type: ["object", "null"], properties: { status: int("HTTP status of the forward; 0 means no answer."), at: int() } },
     track_new_purchases: bool("Apply notifications about purchases this server has never seen."),
     allow_unsigned_receipts: bool("Accept StoreKit 1 receipts without the in-app purchase key. Development only."),
+    allow_xcode_storekit1_receipts: bool("Accept StoreKit 1 test receipts from Xcode that verify against a certificate in xcode_certificate. Development only: every copy of Xcode can sign them."),
     credentials: obj({
       subscription_key: obj({ configured: bool(), key_id: nstr(), issuer_id: nstr() }),
       app_store_connect_api_key: obj({ configured: bool(), key_id: nstr(), issuer_id: nstr(), vendor_number: nstr() }),

@@ -1,11 +1,11 @@
 ---
 title: How do I receive and verify RevenueDot webhooks?
-description: Add a webhook URL, keep the whsec_ signing secret, verify the X-RevenueCat-Webhook-Signature HMAC on the raw body, answer 200 fast and deduplicate on event.id. Failed deliveries retry 5 times.
+description: Add a webhook URL, keep the whsec_ signing secret, verify the X-RevenueDot-Webhook-Signature HMAC on the raw body, answer 200 fast and deduplicate on event.id. Failed deliveries retry 5 times.
 ---
 
 # How do I receive and verify RevenueDot webhooks?
 
-Add a webhook in the dashboard or with the API and keep the `whsec_...` signing secret it returns. RevenueDot then POSTs each event to your URL as JSON in RevenueCat's webhook format. Verify the `X-RevenueCat-Webhook-Signature` header against the **raw** request body, answer **200** quickly, and ignore events whose `event.id` you have already handled. Anything but 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
+Add a webhook in the dashboard or with the API and keep the `whsec_...` signing secret it returns. RevenueDot then POSTs each event to your URL as JSON in RevenueCat's webhook format. Verify the `X-RevenueDot-Webhook-Signature` header against the **raw** request body (the same value is also sent as `X-RevenueCat-Webhook-Signature`, so handlers written for that name keep working), answer **200** quickly, and ignore events whose `event.id` you have already handled. Anything but 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## 1. Add a webhook
 In the dashboard: **Integrations → Webhooks → Add webhook**. Or with the API:
@@ -33,6 +33,7 @@ POST /webhooks/revenuedot HTTP/1.1
 Content-Type: application/json
 User-Agent: RevenueDot-Webhooks/1.0
 Authorization: Bearer my-shared-token
+X-RevenueDot-Webhook-Signature: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
 X-RevenueCat-Webhook-Signature: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
 
 {"api_version":"1.0","event":{"id":"66339910-3BFF-49F4-B873-D1283D673DE2","type":"INITIAL_PURCHASE","app_user_id":"user_1","original_app_user_id":"user_1","aliases":["user_1"],"product_id":"pro_monthly","entitlement_ids":["pro"],"period_type":"NORMAL","purchased_at_ms":1790800914000,"expiration_at_ms":1793392914000,"environment":"SANDBOX","store":"TEST_STORE","price":9.99,"currency":"USD","presented_offering_id":"default","transaction_id":"test_1790800914000_quickstart","...":"..."}}
@@ -125,7 +126,7 @@ const app = express();
 const seen = new Set(); // use your database in production
 
 app.post("/webhooks/revenuedot", express.raw({ type: "application/json" }), (req, res) => {
-  if (!verifySignature(req.body, req.get("X-RevenueCat-Webhook-Signature"), process.env.REVENUEDOT_WEBHOOK_SECRET)) {
+  if (!verifySignature(req.body, req.get("X-RevenueDot-Webhook-Signature"), process.env.REVENUEDOT_WEBHOOK_SECRET)) {
     return res.status(401).send("bad signature");
   }
   const { event } = JSON.parse(req.body.toString("utf8"));

@@ -13,10 +13,10 @@ RevenueDot-only endpoints are on [Extensions](extensions.md).
 
 Base URL: your server, for example `http://localhost:8787` or `https://revenuedot.example.com`. The examples read `REVENUEDOT_URL`, `PUBLIC_KEY`, `SECRET_KEY` and `PROJECT_ID` from your shell.
 
-## Operations on this page (183)
+## Operations on this page (185)
 
 - **Projects**: [List projects](#list-projects), [Create a project](#create-a-project)
-- **Apps**: [List apps](#list-apps), [Create an app](#create-an-app), [Get an app](#get-an-app), [Update an app and its store credentials](#update-an-app-and-its-store-credentials), [Delete an app](#delete-an-app), [Get an app's public SDK key](#get-an-apps-public-sdk-key), [Get a StoreKit configuration file](#get-a-storekit-configuration-file), [Issue a subscriber access token](#issue-a-subscriber-access-token), [List the products in the app's store](#list-the-products-in-the-apps-store), [Import products from the app's store](#import-products-from-the-apps-store), [Import subscribers from Apple](#import-subscribers-from-apple), [List imports from Apple](#list-imports-from-apple)
+- **Apps**: [List apps](#list-apps), [Create an app](#create-an-app), [Get an app](#get-an-app), [Update an app and its store credentials](#update-an-app-and-its-store-credentials), [Delete an app](#delete-an-app), [Get an app's public SDK keys](#get-an-apps-public-sdk-keys), [Issue a new public SDK key](#issue-a-new-public-sdk-key), [Get a StoreKit configuration file](#get-a-storekit-configuration-file), [Issue a subscriber access token](#issue-a-subscriber-access-token), [List the products in the app's store](#list-the-products-in-the-apps-store), [Import products from the app's store](#import-products-from-the-apps-store), [Import subscribers from Apple](#import-subscribers-from-apple), [List imports from Apple](#list-imports-from-apple), [Import purchases from Apple by transaction id](#import-purchases-from-apple-by-transaction-id)
 - **Products**: [List products](#list-products), [Create a product](#create-a-product), [Get a product](#get-a-product), [Update a product](#update-a-product), [Delete a product](#delete-a-product), [List a product's prices](#list-a-products-prices), [List a product's prices (old path)](#list-a-products-prices-old-path), [Add Test Store prices](#add-test-store-prices), [Change a Test Store price](#change-a-test-store-price), [Remove a Test Store price](#remove-a-test-store-price), [Archive a product](#archive-a-product), [Unarchive a product](#unarchive-a-product), [Create the product in its store](#create-the-product-in-its-store)
 - **Entitlements**: [List entitlements](#list-entitlements), [Create an entitlement](#create-an-entitlement), [Get an entitlement](#get-an-entitlement), [Rename an entitlement](#rename-an-entitlement), [Delete an entitlement](#delete-an-entitlement), [Archive an entitlement](#archive-an-entitlement), [Unarchive an entitlement](#unarchive-an-entitlement), [List an entitlement's products](#list-an-entitlements-products), [Attach products to an entitlement](#attach-products-to-an-entitlement), [Detach products from an entitlement](#detach-products-from-an-entitlement)
 - **Offerings**: [List offerings](#list-offerings), [Create an offering](#create-an-offering), [Get an offering](#get-an-offering), [Update an offering or make it current](#update-an-offering-or-make-it-current), [Delete an offering](#delete-an-offering), [Duplicate an offering](#duplicate-an-offering), [Archive an offering](#archive-an-offering), [Unarchive an offering](#unarchive-an-offering)
@@ -220,7 +220,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID" -H "Authorization
 `POST /v2/projects/{project_id}/apps/{app_id}` · Auth: secret key or dashboard session · Permissions: `project_configuration:apps:read_write`
 
 Send only the store object of the app's own type. A field set to null removes that credential; other values replace it.
-RevenueDot extensions in the store object: `notification_forward_url` (copy store notifications to another URL, for example RevenueCat during a dual run; null or "" turns it off), `track_new_purchases`, `allow_unsigned_receipts`, `xcode_certificate`, `app_apple_id`, `pubsub_audience`, `pubsub_service_account`; Amazon `shared_secret`, `sns_topic_arn`; Stripe `stripe_secret_key`, `stripe_webhook_secret`, `stripe_account_id`, `app_user_id_source` (metadata, customer_id, anonymous), `app_user_id_metadata_key`, `register_on` (invoice_paid, invoice_created); Paddle `paddle_webhook_secret`, `app_user_id_source` (custom_data, anonymous), `app_user_id_custom_data_key`; Galaxy Store `galaxy_iap_public_key`. See [App Store setup](../docs/guides/app-store.md), [Google Play setup](../docs/guides/google-play.md), [Amazon Appstore setup](../docs/guides/amazon-appstore.md), [Stripe setup](../docs/guides/stripe.md), [Paddle setup](../docs/guides/paddle.md), [Roku setup](../docs/guides/roku.md) and [Galaxy Store setup](../docs/guides/galaxy-store.md).
+RevenueDot extensions in the store object: `notification_forward_url` (copy store notifications to another URL, for example RevenueCat during a dual run; null or "" turns it off), `track_new_purchases`, `allow_unsigned_receipts`, `allow_xcode_storekit1_receipts`, `xcode_certificate`, `app_apple_id`, `pubsub_audience`, `pubsub_service_account`; Amazon `shared_secret`, `sns_topic_arn`; Stripe `stripe_secret_key`, `stripe_webhook_secret`, `stripe_account_id`, `app_user_id_source` (metadata, customer_id, anonymous), `app_user_id_metadata_key`, `register_on` (invoice_paid, invoice_created); Paddle `paddle_webhook_secret`, `app_user_id_source` (custom_data, anonymous), `app_user_id_custom_data_key`; Galaxy Store `galaxy_iap_public_key`. See [App Store setup](../docs/guides/app-store.md), [Google Play setup](../docs/guides/google-play.md), [Amazon Appstore setup](../docs/guides/amazon-appstore.md), [Stripe setup](../docs/guides/stripe.md), [Paddle setup](../docs/guides/paddle.md), [Roku setup](../docs/guides/roku.md) and [Galaxy Store setup](../docs/guides/galaxy-store.md).
 
 **Path parameters**
 
@@ -295,9 +295,11 @@ Example 200 response:
 }
 ```
 
-### Get an app's public SDK key
+### Get an app's public SDK keys
 
 `GET /v2/projects/{project_id}/apps/{app_id}/public_api_keys` · Auth: secret key or dashboard session · Permissions: `project_configuration:apps:read`
+
+The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`, id `pk_<app>_<last 8 characters of the key>`): earlier keys that still work for builds that ship them. Most apps have one key.
 
 **Path parameters**
 
@@ -314,7 +316,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/public_api_keys" -
 
 **Responses**
 
-- **200**: One key. Returns a list of [PublicApiKey](#publicapikey).
+- **200**: The current key, then any legacy keys. Returns a list of [PublicApiKey](#publicapikey).
 - **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
 - **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
 - **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
@@ -331,11 +333,53 @@ Example 200 response:
       "key": "test_ea5120a23e7b9626f8eff225a627762c",
       "environment": "sandbox",
       "app_id": "appvnrm0a5h",
-      "created_at": 1790800900758
+      "created_at": 1790800900758,
+      "legacy": false
     }
   ],
   "next_page": null,
   "url": "/v2/projects/proj18pzzkao/apps/appvnrm0a5h/public_api_keys"
+}
+```
+
+### Issue a new public SDK key
+
+`POST /v2/projects/{project_id}/apps/{app_id}/public_api_keys` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
+
+Gives the app a new public SDK key for the builds you ship next. The key it replaces keeps working as a legacy key, so app versions already in users' hands keep their purchases. Use it after the importer kept a RevenueCat key, so new builds carry a RevenueDot key. An app keeps its 20 newest legacy keys.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+
+**Example request**
+
+```bash
+curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/public_api_keys" -H "Authorization: Bearer $SECRET_KEY"
+```
+
+**Responses**
+
+- **201**: The new key. Returns [PublicApiKey](#publicapikey).
+- **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
+- **409**: It already exists, or it conflicts with another object. Returns [V2Error](#v2error).
+
+Example 201 response:
+
+```json
+{
+  "object": "public_api_key",
+  "id": "pk_appvnrm0a5h",
+  "key": "appl_3f9c2b7e41d84a06b5e1c9d27a8f4e10",
+  "environment": "production",
+  "app_id": "appvnrm0a5h",
+  "created_at": 1790800900758,
+  "legacy": false
 }
 ```
 
@@ -667,6 +711,98 @@ Example 200 response:
   ],
   "next_page": null,
   "url": "/v2/projects/proj18pzzkao/apps/app1a2b3c4d/apple_history_imports"
+}
+```
+
+### Import purchases from Apple by transaction id
+
+`POST /v2/projects/{project_id}/apps/{app_id}/actions/import_apple_transactions` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
+
+Reads up to 25 App Store purchases from Apple by transaction id ([Get Transaction History](https://developer.apple.com/documentation/appstoreserverapi/get-transaction-history) and [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)) and saves each with Apple's current state. For subscribers Apple's notification history no longer names, such as yearly subscribers last billed more than 180 days ago. See [the guide](../docs/guides/app-store.md#older-yearly-subscribers-import-by-transaction-id).
+
+- A subscription chain gets its latest period and renewal state (grace period, billing retry, auto-renew, refund), and each earlier period's sale goes into the ledger once. Only the named purchase is saved, not the customer's other purchases.
+- History is quiet, like the history import: no webhook, integration or first-sale email. Events are dated at Apple's dates; sales count as imported history. A chain that has ended gets its expiration, delivered nowhere.
+- What Apple may still announce is news: a period billed in the last 7 days (Apple's retry window), or a change to the period RevenueDot already has (auto-renew, billing issue, refund), is applied as a notification would be and announced once.
+- The purchase stays with its current owner, unless that is an anonymous customer no app ever used, which is merged into `app_user_id`. A purchase RevenueDot does not know is created on `app_user_id`, else on the transaction's `appAccountToken`, else on a new anonymous customer.
+- Running it again changes nothing.
+
+200 with one result per transaction id. A purchase Apple's rate limit or an outage stopped comes back `failed` with `retryable: true`. 422 `unprocessable_entity_error` when the app has no In-App Purchase key; 400 for an app that is not an App Store app or an id that is not an App Store transaction id; 409 `resource_locked_error` (retryable) while an import of Apple's notification history runs for the app.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `transactions` | array of object | yes |  |
+| `transactions[].transaction_id` | string | yes | Any App Store transaction id of the purchase: a subscription's original or latest one, or a one-time purchase's. |
+| `transactions[].app_user_id` | string or null | no | The app user id that owns the purchase, by your records (for example RevenueCat's). Optional. |
+| `environment` | `production`, `sandbox` | no | Default `production`. |
+
+**Example request**
+
+```bash
+curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/actions/import_apple_transactions" -H "Authorization: Bearer $SECRET_KEY" \
+  -H "Content-Type: application/json" -d '{"transactions":[{"transaction_id":"350001234567891","app_user_id":"user_42"},{"transaction_id":"350009876543210"}]}'
+```
+
+**Responses**
+
+- **200**: The results. Returns [AppleTransactionImport](#appletransactionimport).
+- **400**: The request is invalid. Returns [V2Error](#v2error).
+- **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
+- **409**: It already exists, or it conflicts with another object. Returns [V2Error](#v2error).
+- **422**: The request is valid but cannot be done in this state or for this store. Returns [V2Error](#v2error).
+
+Example 200 response:
+
+```json
+{
+  "object": "apple_transaction_import",
+  "app_id": "app1a2b3c4d",
+  "environment": "production",
+  "counts": {
+    "created": 1,
+    "updated": 0,
+    "unchanged": 0,
+    "not_found": 1,
+    "failed": 0
+  },
+  "items": [
+    {
+      "transaction_id": "350001234567891",
+      "status": "created",
+      "original_transaction_id": "350001112223334",
+      "product_identifier": "pro_annual",
+      "customer_id": "cus_8f2k3j4h5g6d7s8a",
+      "app_user_id": "user_42",
+      "expires_at": 1812345600000,
+      "active": true,
+      "sales_added": 1,
+      "error": null,
+      "retryable": false
+    },
+    {
+      "transaction_id": "350009876543210",
+      "status": "not_found",
+      "original_transaction_id": null,
+      "product_identifier": null,
+      "customer_id": null,
+      "app_user_id": null,
+      "expires_at": null,
+      "active": null,
+      "sales_added": 0,
+      "error": "The App Store (production) has no transaction 350009876543210.",
+      "retryable": false
+    }
+  ]
 }
 ```
 
@@ -6446,7 +6582,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/integrations/webhooks" -H "Auth
 
 `POST /v2/projects/{project_id}/integrations/webhooks` · Auth: secret key or dashboard session · Permissions: `project_configuration:integrations:read_write`
 
-The answer includes `signing_secret` (whsec_...) once. Store it: it verifies the `X-RevenueCat-Webhook-Signature` header. See [Webhooks](../docs/guides/webhooks.md).
+The answer includes `signing_secret` (whsec_...) once. Store it: it verifies the `X-RevenueDot-Webhook-Signature` header (also sent as `X-RevenueCat-Webhook-Signature`). See [Webhooks](../docs/guides/webhooks.md).
 
 **Path parameters**
 
@@ -7288,6 +7424,37 @@ Only the object for the app's own `type` is present. Store secrets are never ret
 | `started_at` | integer or null | yes | The background job first worked on it. Epoch milliseconds, or null. |
 | `finished_at` | integer or null | yes | Done or given up. Epoch milliseconds, or null. |
 
+### AppleTransactionImport
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `object` | `apple_transaction_import` | yes |  |
+| `app_id` | string | yes |  |
+| `environment` | `production`, `sandbox` | yes |  |
+| `counts` | object | yes |  |
+| `counts.created` | integer | yes |  |
+| `counts.updated` | integer | yes |  |
+| `counts.unchanged` | integer | yes |  |
+| `counts.not_found` | integer | yes |  |
+| `counts.failed` | integer | yes |  |
+| `items` | array of AppleTransactionImportItem | yes | One per distinct transaction id, in the order sent. |
+
+### AppleTransactionImportItem
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `transaction_id` | string | yes | The transaction id sent. |
+| `status` | `created`, `updated`, `unchanged`, `not_found`, `failed` | yes | `created`: RevenueDot did not have the purchase. `updated`: it changed (Apple's state, the owner, or a sale added). `not_found`: Apple does not know the id in this environment. |
+| `original_transaction_id` | string or null | yes | The subscription chain's original transaction id; null for a one-time purchase. |
+| `product_identifier` | string or null | yes | The product, by Apple's latest transaction. |
+| `customer_id` | string or null | yes | The customer that owns the purchase now. |
+| `app_user_id` | string or null | yes | That customer's app user id: the one sent when it is theirs. |
+| `expires_at` | integer or null | yes | When access ends: the grace period's end when there is one, else the period's. Epoch milliseconds, or null. |
+| `active` | boolean or null | yes | Whether the purchase gives access now. |
+| `sales_added` | integer | yes | Earlier periods' sales added to the ledger. |
+| `error` | string or null | yes | Why it failed or was not found. |
+| `retryable` | boolean | yes | Apple's rate limit or an outage stopped it: send it again later. |
+
 ### Collaborator
 
 | Field | Type | Required | Description |
@@ -7723,6 +7890,7 @@ Counts and totals carry only `value`. The control has no `lift` or `chance_to_be
 | `environment` | `production`, `sandbox` | yes |  |
 | `app_id` | string | yes |  |
 | `created_at` | integer | yes | Creation time. Epoch milliseconds. |
+| `legacy` | boolean | no | RevenueDot extension: an earlier key that still works for builds that ship it. |
 
 ### Purchase
 

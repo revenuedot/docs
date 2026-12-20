@@ -163,9 +163,21 @@ What the import does with each notification:
 - While an import runs, a live production notification for a subscriber RevenueDot does not know yet creates them, even with **Track new purchases** off (sandbox ones follow the setting as usual).
 
 What Apple's history leaves out:
-- Yearly subscribers last billed more than 180 days ago who changed nothing since. They come in with their next renewal when **Track new purchases from server-to-server notifications** is on, when the app next posts its receipt, or from a [RevenueCat import](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/README.md).
+- Yearly subscribers last billed more than 180 days ago who changed nothing since. Import them [by transaction id](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md#older-yearly-subscribers-import-by-transaction-id). Otherwise they come in with their next renewal when **Track new purchases from server-to-server notifications** is on, when the app next posts its receipt, or from a [RevenueCat import](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/README.md).
 - One-time purchases (lifetime unlocks, non-renewing subscriptions) made before the 180 days, which never renew: they come in when the app posts its receipt or restores purchases, or from a RevenueCat import.
 - Sandbox and TestFlight purchases: the import reads production history only, so a sandbox-only app imports nothing.
+
+### Older yearly subscribers: import by transaction id
+No Apple API lists an app's subscribers, so a yearly subscriber last billed more than 180 days ago needs an id from somewhere else: RevenueCat, or your own database. Give RevenueDot any transaction id of each purchase and it reads the purchase from Apple ([Get Transaction History](https://developer.apple.com/documentation/appstoreserverapi/get-transaction-history), [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)) and saves it with Apple's current state on the customer you name, with every earlier sale. History is quiet like the history import (no webhooks or integrations); a period billed in the last 7 days, or a change to a period RevenueDot already has, may still come as a notification, so it is applied as one and announced once. Running it again changes nothing. Needs `revenuedot` 0.3.6 or later.
+
+```bash
+# From a file: CSV columns transaction_id,app_user_id (app_user_id optional), a JSON array, or one id per line
+npx revenuedot import apple --to "$REVENUEDOT_URL" --app "$APP_ID" --transactions ids.csv
+# Straight from RevenueCat: Customers → Active subscribers → Export all, unzip, then (a read-only v2 secret key is enough)
+REVENUECAT_API_KEY=sk_... npx revenuedot import apple --to "$REVENUEDOT_URL" --app "$APP_ID" --rc-project proj... --rc-export active.csv
+```
+
+With `--rc-export`, the CLI looks up each exported customer's App Store purchases that give access now (active, trial, grace period) with RevenueCat's API and imports them on that customer's RevenueCat app user id, so the SDK finds them under the same id. A purchase already in RevenueDot under an anonymous customer no app has used (the history import made it) moves to that id; one a signed-in customer owns stays where it is. The API is `POST /v2/projects/{project_id}/apps/{app_id}/actions/import_apple_transactions` with up to 25 `{ "transaction_id", "app_user_id" }` per call; it answers 409 while a history import of the app runs.
 
 RevenueDot also checks the other way: when a production subscription's period ends and no notification arrives within 30 minutes, it asks Apple for that subscription's state once ([Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)). A renewal found this way is announced as usual.
 
@@ -180,7 +192,8 @@ Set these in the app's `app_store` object with `POST /v2/projects/{project_id}/a
 | `notification_forward_url` | Copies each notification, byte for byte, to another URL, such as RevenueCat's during a [dual run](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/dual-run.md). `null` turns it off |
 | `track_new_purchases` | `true`: apply notifications about purchases RevenueDot has never seen. Useful during a migration |
 | `app_apple_id` | Your app's Apple ID (a number). Production notifications for another app ID are refused |
-| `xcode_certificate` | The StoreKit test certificate exported from Xcode (PEM). Lets RevenueDot accept purchases made with a StoreKit configuration file in the simulator. See [sandbox testing](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/sandbox-testing.md) |
+| `xcode_certificate` | Xcode's StoreKit test certificates (one or more PEM). Lets RevenueDot accept purchases made with a StoreKit configuration file in the simulator. See [sandbox testing](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/sandbox-testing.md) |
+| `allow_xcode_storekit1_receipts` | Development only: accept StoreKit 1 test receipts from Xcode. Every copy of Xcode can sign them, so never turn it on for an app that sells |
 | `allow_unsigned_receipts` | Development only: accept StoreKit 1 receipts without the In-App Purchase key |
 | `app_store_connect_api_key`, `_id`, `_issuer`, `app_store_connect_vendor_number` | A separate App Store Connect API key with the App Manager role. Used to [import your products](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/import-products.md) and to create products in App Store Connect (below) |
 | `shared_secret` | The legacy app-specific shared secret. Stored but not used: RevenueDot does not call Apple's deprecated verifyReceipt endpoint |
@@ -1965,9 +1978,9 @@ The default `docker-compose.yml` passes `REVENUEDOT_PAY_URL` and `REVENUEDOT_CUS
 # How do I receive and verify RevenueDot webhooks?
 
 Source: https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md
-Description: Add a webhook URL, keep the whsec_ signing secret, verify the X-RevenueCat-Webhook-Signature HMAC on the raw body, answer 200 fast and deduplicate on event.id. Failed deliveries retry 5 times.
+Description: Add a webhook URL, keep the whsec_ signing secret, verify the X-RevenueDot-Webhook-Signature HMAC on the raw body, answer 200 fast and deduplicate on event.id. Failed deliveries retry 5 times.
 
-Add a webhook in the dashboard or with the API and keep the `whsec_...` signing secret it returns. RevenueDot then POSTs each event to your URL as JSON in RevenueCat's webhook format. Verify the `X-RevenueCat-Webhook-Signature` header against the **raw** request body, answer **200** quickly, and ignore events whose `event.id` you have already handled. Anything but 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
+Add a webhook in the dashboard or with the API and keep the `whsec_...` signing secret it returns. RevenueDot then POSTs each event to your URL as JSON in RevenueCat's webhook format. Verify the `X-RevenueDot-Webhook-Signature` header against the **raw** request body (the same value is also sent as `X-RevenueCat-Webhook-Signature`, so handlers written for that name keep working), answer **200** quickly, and ignore events whose `event.id` you have already handled. Anything but 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## 1. Add a webhook
 In the dashboard: **Integrations → Webhooks → Add webhook**. Or with the API:
@@ -1995,6 +2008,7 @@ POST /webhooks/revenuedot HTTP/1.1
 Content-Type: application/json
 User-Agent: RevenueDot-Webhooks/1.0
 Authorization: Bearer my-shared-token
+X-RevenueDot-Webhook-Signature: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
 X-RevenueCat-Webhook-Signature: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
 
 {"api_version":"1.0","event":{"id":"66339910-3BFF-49F4-B873-D1283D673DE2","type":"INITIAL_PURCHASE","app_user_id":"user_1","original_app_user_id":"user_1","aliases":["user_1"],"product_id":"pro_monthly","entitlement_ids":["pro"],"period_type":"NORMAL","purchased_at_ms":1790800914000,"expiration_at_ms":1793392914000,"environment":"SANDBOX","store":"TEST_STORE","price":9.99,"currency":"USD","presented_offering_id":"default","transaction_id":"test_1790800914000_quickstart","...":"..."}}
@@ -2087,7 +2101,7 @@ const app = express();
 const seen = new Set(); // use your database in production
 
 app.post("/webhooks/revenuedot", express.raw({ type: "application/json" }), (req, res) => {
-  if (!verifySignature(req.body, req.get("X-RevenueCat-Webhook-Signature"), process.env.REVENUEDOT_WEBHOOK_SECRET)) {
+  if (!verifySignature(req.body, req.get("X-RevenueDot-Webhook-Signature"), process.env.REVENUEDOT_WEBHOOK_SECRET)) {
     return res.status(401).send("bad signature");
   }
   const { event } = JSON.parse(req.body.toString("utf8"));
@@ -2313,14 +2327,16 @@ Store test purchases work against RevenueDot the same way they work in productio
 ## StoreKit testing in Xcode
 Purchases made with a StoreKit configuration file in Xcode are signed by Xcode, not Apple, so RevenueDot refuses them unless the app holds Xcode's certificate:
 
-1. In Xcode, open the `.storekit` file and choose **Editor → Save Public Certificate**.
-2. Save the certificate on the app as `xcode_certificate` (PEM or base64 DER), in the dashboard under **More settings → StoreKit testing in Xcode**, or with the API:
+1. Get the certificate that signs your app's test purchases:
+   - **StoreKit 2** (the SDK's default): each simulator signs with its own "StoreKit Testing in Xcode" certificate. It is the root (last) certificate in the `x5c` header of a test transaction's JWS (`Transaction.latest(for:)?.jwsRepresentation`).
+   - **StoreKit 1** (your own `SKPaymentQueue` code, with the SDK set to `purchasesAreCompletedBy: .myApp, storeKitVersion: .storeKit1`): the SDK posts the app receipt, which Xcode signs with its "StoreKit" certificate. In Xcode, open the `.storekit` file and choose **Editor → Save Public Certificate**. That certificate ships inside every copy of Xcode, so anyone with Xcode can sign a receipt for any app: RevenueDot accepts these receipts only when the app also has `allow_xcode_storekit1_receipts` set to `true`. Turn it on only while you test, never on an app that sells.
+2. Save the certificate on the app as `xcode_certificate` (one or more PEM certificates, one after the other, or one base64 DER), in the dashboard under **More settings → StoreKit testing in Xcode**, or with the API:
    ```bash
    curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID" \
      -H "Authorization: Bearer $SECRET_KEY" -H "Content-Type: application/json" \
      -d "$(jq -n --rawfile cert StoreKitTestCertificate.pem '{app_store: {xcode_certificate: $cert}}')"
    ```
-3. Buy in the simulator. RevenueDot trusts the local transactions and does not call Apple for them.
+3. Buy in the simulator. RevenueDot trusts the local transactions, records them as sandbox, and does not call Apple for them.
 
 ## Google Play license testers
 1. In Play Console, add testers under **Setup → License testing**, and publish the app to an internal test track.
@@ -2368,7 +2384,7 @@ The image is [`ghcr.io/revenuedot/revenuedot`](https://github.com/revenuedot/rev
 | `revenuedot` container (Node.js 24) | One process: SDK API (`/v1`), REST API (`/v2`), dashboard sign-in (`/auth`), OAuth for MCP clients (`/oauth`), store notifications (`/v1/notifications/...`) and the dashboard's web app. A background job runs every 30 seconds: it records expirations, runs the daily Google Play voided-purchase check, re-checks store credentials, sends webhooks and sends [alert emails](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/alerts.md) |
 | `db` container (Postgres 16) | Every customer, purchase, event and setting, in the `revenuedot-data` volume |
 
-One container is enough for most apps. To run two or more against the same database, behind a load balancer, see [High availability](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/high-availability.md): migrations and the background job take Postgres locks, so each webhook and email still goes out once. The server answers `GET /healthz` (process alive) and `GET /readyz` (database reachable, not shutting down) for health checks, and finishes requests in flight when it gets SIGTERM.
+One container is enough for most apps. To run two or more against the same database, behind a load balancer, see [High availability](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/high-availability.md): migrations and the background job take Postgres locks, so each webhook and email still goes out once. The server answers `GET /healthz` (process alive) and `GET /readyz` (database reachable, not shutting down) for health checks, pings `REVENUEDOT_HEARTBEAT_URL` (a heartbeat monitor) after each background job run, and finishes requests in flight when it gets SIGTERM.
 
 ## Settings
 Edit `.env` next to `docker-compose.yml`. Store credentials (Apple keys, Google service accounts) are not environment variables: each app holds its own, set in the dashboard or with the REST API, and the server stores them encrypted (see [Encryption key](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/self-hosting.md#encryption-key)).
@@ -2549,6 +2565,7 @@ Webhooks are delivered **at least once**, as with RevenueCat: a replica killed a
 | `REVENUEDOT_BACKGROUND_JOBS` | `on` | `off` keeps a replica to requests only |
 | `REVENUEDOT_TICK_INTERVAL_MS` | `30000` | How often each replica tries to run the background job |
 | `REVENUEDOT_SHUTDOWN_DELAY_MS` | `5000` | After SIGTERM, how long a replica keeps answering while `/readyz` says 503, so the load balancer stops sending it requests |
+| `REVENUEDOT_HEARTBEAT_URL` | unset | A heartbeat monitor's https URL (Better Stack, Healthchecks.io). The replica that runs the background job pings it after each run, or `<url>/fail` after a failed run, so you are alerted when the job stops |
 | `REVENUEDOT_SHUTDOWN_TIMEOUT_MS` | `20000` | Longest wait for requests in flight and a running background job before the replica exits |
 | `DATABASE_POOL_MAX` | `10` | Postgres connections per replica (at least 2). Replicas times this must stay under the database's `max_connections` |
 | `REVENUEDOT_ARCHIVE_DIR` | `.data/archives` | Set `db` (or an S3 bucket with `REVENUEDOT_ARCHIVE_S3_*`): a folder on one replica's disk is gone when that replica is replaced. The chart and both Terraform setups set `db` |
@@ -3045,7 +3062,7 @@ Work through this list before real customers depend on your server. Run a real s
 - [ ] No secret key (`sk_...`) anywhere in an app.
 
 ## Your backend
-- [ ] Webhooks verify the `X-RevenueCat-Webhook-Signature` HMAC and deduplicate on `event.id`. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
+- [ ] Webhooks verify the `X-RevenueDot-Webhook-Signature` HMAC and deduplicate on `event.id`. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 - [ ] A test event reached your backend and was answered 200.
 - [ ] Secret keys used by your backend have only the permissions they need. See [Authentication](https://raw.githubusercontent.com/revenuedot/docs/main/api/authentication.md).
 - [ ] Failed deliveries are watched: `GET /v2/projects/{project_id}/setup_health` lists failing webhooks.

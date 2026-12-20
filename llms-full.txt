@@ -814,7 +814,7 @@ Every purchase and every event carries an **environment**: `sandbox` or `product
 | Source | Environment |
 |---|---|
 | App Store sandbox accounts and TestFlight | `sandbox` (from Apple's signed transaction) |
-| StoreKit testing in Xcode | `sandbox`, accepted only when the app has the StoreKit test certificate (`xcode_certificate`) |
+| StoreKit testing in Xcode | `sandbox`, accepted only when the app has the StoreKit test certificate (`xcode_certificate`); StoreKit 1 receipts also need `allow_xcode_storekit1_receipts` |
 | Google Play license testers and test tracks | `sandbox` (Google's test purchase flag) |
 | The RevenueDot [Test Store](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/test-store.md) (`test_` keys) | always `sandbox` |
 | Real purchases | `production` |
@@ -2286,9 +2286,21 @@ What the import does with each notification:
 - While an import runs, a live production notification for a subscriber RevenueDot does not know yet creates them, even with **Track new purchases** off (sandbox ones follow the setting as usual).
 
 What Apple's history leaves out:
-- Yearly subscribers last billed more than 180 days ago who changed nothing since. They come in with their next renewal when **Track new purchases from server-to-server notifications** is on, when the app next posts its receipt, or from a [RevenueCat import](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/README.md).
+- Yearly subscribers last billed more than 180 days ago who changed nothing since. Import them [by transaction id](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md#older-yearly-subscribers-import-by-transaction-id). Otherwise they come in with their next renewal when **Track new purchases from server-to-server notifications** is on, when the app next posts its receipt, or from a [RevenueCat import](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/README.md).
 - One-time purchases (lifetime unlocks, non-renewing subscriptions) made before the 180 days, which never renew: they come in when the app posts its receipt or restores purchases, or from a RevenueCat import.
 - Sandbox and TestFlight purchases: the import reads production history only, so a sandbox-only app imports nothing.
+
+### Older yearly subscribers: import by transaction id
+No Apple API lists an app's subscribers, so a yearly subscriber last billed more than 180 days ago needs an id from somewhere else: RevenueCat, or your own database. Give RevenueDot any transaction id of each purchase and it reads the purchase from Apple ([Get Transaction History](https://developer.apple.com/documentation/appstoreserverapi/get-transaction-history), [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)) and saves it with Apple's current state on the customer you name, with every earlier sale. History is quiet like the history import (no webhooks or integrations); a period billed in the last 7 days, or a change to a period RevenueDot already has, may still come as a notification, so it is applied as one and announced once. Running it again changes nothing. Needs `revenuedot` 0.3.6 or later.
+
+```bash
+# From a file: CSV columns transaction_id,app_user_id (app_user_id optional), a JSON array, or one id per line
+npx revenuedot import apple --to "$REVENUEDOT_URL" --app "$APP_ID" --transactions ids.csv
+# Straight from RevenueCat: Customers → Active subscribers → Export all, unzip, then (a read-only v2 secret key is enough)
+REVENUECAT_API_KEY=sk_... npx revenuedot import apple --to "$REVENUEDOT_URL" --app "$APP_ID" --rc-project proj... --rc-export active.csv
+```
+
+With `--rc-export`, the CLI looks up each exported customer's App Store purchases that give access now (active, trial, grace period) with RevenueCat's API and imports them on that customer's RevenueCat app user id, so the SDK finds them under the same id. A purchase already in RevenueDot under an anonymous customer no app has used (the history import made it) moves to that id; one a signed-in customer owns stays where it is. The API is `POST /v2/projects/{project_id}/apps/{app_id}/actions/import_apple_transactions` with up to 25 `{ "transaction_id", "app_user_id" }` per call; it answers 409 while a history import of the app runs.
 
 RevenueDot also checks the other way: when a production subscription's period ends and no notification arrives within 30 minutes, it asks Apple for that subscription's state once ([Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)). A renewal found this way is announced as usual.
 
@@ -2303,7 +2315,8 @@ Set these in the app's `app_store` object with `POST /v2/projects/{project_id}/a
 | `notification_forward_url` | Copies each notification, byte for byte, to another URL, such as RevenueCat's during a [dual run](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/dual-run.md). `null` turns it off |
 | `track_new_purchases` | `true`: apply notifications about purchases RevenueDot has never seen. Useful during a migration |
 | `app_apple_id` | Your app's Apple ID (a number). Production notifications for another app ID are refused |
-| `xcode_certificate` | The StoreKit test certificate exported from Xcode (PEM). Lets RevenueDot accept purchases made with a StoreKit configuration file in the simulator. See [sandbox testing](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/sandbox-testing.md) |
+| `xcode_certificate` | Xcode's StoreKit test certificates (one or more PEM). Lets RevenueDot accept purchases made with a StoreKit configuration file in the simulator. See [sandbox testing](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/sandbox-testing.md) |
+| `allow_xcode_storekit1_receipts` | Development only: accept StoreKit 1 test receipts from Xcode. Every copy of Xcode can sign them, so never turn it on for an app that sells |
 | `allow_unsigned_receipts` | Development only: accept StoreKit 1 receipts without the In-App Purchase key |
 | `app_store_connect_api_key`, `_id`, `_issuer`, `app_store_connect_vendor_number` | A separate App Store Connect API key with the App Manager role. Used to [import your products](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/import-products.md) and to create products in App Store Connect (below) |
 | `shared_secret` | The legacy app-specific shared secret. Stored but not used: RevenueDot does not call Apple's deprecated verifyReceipt endpoint |
@@ -4088,9 +4101,9 @@ The default `docker-compose.yml` passes `REVENUEDOT_PAY_URL` and `REVENUEDOT_CUS
 # How do I receive and verify RevenueDot webhooks?
 
 Source: https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md
-Description: Add a webhook URL, keep the whsec_ signing secret, verify the X-RevenueCat-Webhook-Signature HMAC on the raw body, answer 200 fast and deduplicate on event.id. Failed deliveries retry 5 times.
+Description: Add a webhook URL, keep the whsec_ signing secret, verify the X-RevenueDot-Webhook-Signature HMAC on the raw body, answer 200 fast and deduplicate on event.id. Failed deliveries retry 5 times.
 
-Add a webhook in the dashboard or with the API and keep the `whsec_...` signing secret it returns. RevenueDot then POSTs each event to your URL as JSON in RevenueCat's webhook format. Verify the `X-RevenueCat-Webhook-Signature` header against the **raw** request body, answer **200** quickly, and ignore events whose `event.id` you have already handled. Anything but 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
+Add a webhook in the dashboard or with the API and keep the `whsec_...` signing secret it returns. RevenueDot then POSTs each event to your URL as JSON in RevenueCat's webhook format. Verify the `X-RevenueDot-Webhook-Signature` header against the **raw** request body (the same value is also sent as `X-RevenueCat-Webhook-Signature`, so handlers written for that name keep working), answer **200** quickly, and ignore events whose `event.id` you have already handled. Anything but 200 is retried after 2.5, 5, 10, 20 and 40 minutes.
 
 ## 1. Add a webhook
 In the dashboard: **Integrations → Webhooks → Add webhook**. Or with the API:
@@ -4118,6 +4131,7 @@ POST /webhooks/revenuedot HTTP/1.1
 Content-Type: application/json
 User-Agent: RevenueDot-Webhooks/1.0
 Authorization: Bearer my-shared-token
+X-RevenueDot-Webhook-Signature: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
 X-RevenueCat-Webhook-Signature: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
 
 {"api_version":"1.0","event":{"id":"66339910-3BFF-49F4-B873-D1283D673DE2","type":"INITIAL_PURCHASE","app_user_id":"user_1","original_app_user_id":"user_1","aliases":["user_1"],"product_id":"pro_monthly","entitlement_ids":["pro"],"period_type":"NORMAL","purchased_at_ms":1790800914000,"expiration_at_ms":1793392914000,"environment":"SANDBOX","store":"TEST_STORE","price":9.99,"currency":"USD","presented_offering_id":"default","transaction_id":"test_1790800914000_quickstart","...":"..."}}
@@ -4210,7 +4224,7 @@ const app = express();
 const seen = new Set(); // use your database in production
 
 app.post("/webhooks/revenuedot", express.raw({ type: "application/json" }), (req, res) => {
-  if (!verifySignature(req.body, req.get("X-RevenueCat-Webhook-Signature"), process.env.REVENUEDOT_WEBHOOK_SECRET)) {
+  if (!verifySignature(req.body, req.get("X-RevenueDot-Webhook-Signature"), process.env.REVENUEDOT_WEBHOOK_SECRET)) {
     return res.status(401).send("bad signature");
   }
   const { event } = JSON.parse(req.body.toString("utf8"));
@@ -4436,14 +4450,16 @@ Store test purchases work against RevenueDot the same way they work in productio
 ## StoreKit testing in Xcode
 Purchases made with a StoreKit configuration file in Xcode are signed by Xcode, not Apple, so RevenueDot refuses them unless the app holds Xcode's certificate:
 
-1. In Xcode, open the `.storekit` file and choose **Editor → Save Public Certificate**.
-2. Save the certificate on the app as `xcode_certificate` (PEM or base64 DER), in the dashboard under **More settings → StoreKit testing in Xcode**, or with the API:
+1. Get the certificate that signs your app's test purchases:
+   - **StoreKit 2** (the SDK's default): each simulator signs with its own "StoreKit Testing in Xcode" certificate. It is the root (last) certificate in the `x5c` header of a test transaction's JWS (`Transaction.latest(for:)?.jwsRepresentation`).
+   - **StoreKit 1** (your own `SKPaymentQueue` code, with the SDK set to `purchasesAreCompletedBy: .myApp, storeKitVersion: .storeKit1`): the SDK posts the app receipt, which Xcode signs with its "StoreKit" certificate. In Xcode, open the `.storekit` file and choose **Editor → Save Public Certificate**. That certificate ships inside every copy of Xcode, so anyone with Xcode can sign a receipt for any app: RevenueDot accepts these receipts only when the app also has `allow_xcode_storekit1_receipts` set to `true`. Turn it on only while you test, never on an app that sells.
+2. Save the certificate on the app as `xcode_certificate` (one or more PEM certificates, one after the other, or one base64 DER), in the dashboard under **More settings → StoreKit testing in Xcode**, or with the API:
    ```bash
    curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID" \
      -H "Authorization: Bearer $SECRET_KEY" -H "Content-Type: application/json" \
      -d "$(jq -n --rawfile cert StoreKitTestCertificate.pem '{app_store: {xcode_certificate: $cert}}')"
    ```
-3. Buy in the simulator. RevenueDot trusts the local transactions and does not call Apple for them.
+3. Buy in the simulator. RevenueDot trusts the local transactions, records them as sandbox, and does not call Apple for them.
 
 ## Google Play license testers
 1. In Play Console, add testers under **Setup → License testing**, and publish the app to an internal test track.
@@ -4491,7 +4507,7 @@ The image is [`ghcr.io/revenuedot/revenuedot`](https://github.com/revenuedot/rev
 | `revenuedot` container (Node.js 24) | One process: SDK API (`/v1`), REST API (`/v2`), dashboard sign-in (`/auth`), OAuth for MCP clients (`/oauth`), store notifications (`/v1/notifications/...`) and the dashboard's web app. A background job runs every 30 seconds: it records expirations, runs the daily Google Play voided-purchase check, re-checks store credentials, sends webhooks and sends [alert emails](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/alerts.md) |
 | `db` container (Postgres 16) | Every customer, purchase, event and setting, in the `revenuedot-data` volume |
 
-One container is enough for most apps. To run two or more against the same database, behind a load balancer, see [High availability](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/high-availability.md): migrations and the background job take Postgres locks, so each webhook and email still goes out once. The server answers `GET /healthz` (process alive) and `GET /readyz` (database reachable, not shutting down) for health checks, and finishes requests in flight when it gets SIGTERM.
+One container is enough for most apps. To run two or more against the same database, behind a load balancer, see [High availability](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/high-availability.md): migrations and the background job take Postgres locks, so each webhook and email still goes out once. The server answers `GET /healthz` (process alive) and `GET /readyz` (database reachable, not shutting down) for health checks, pings `REVENUEDOT_HEARTBEAT_URL` (a heartbeat monitor) after each background job run, and finishes requests in flight when it gets SIGTERM.
 
 ## Settings
 Edit `.env` next to `docker-compose.yml`. Store credentials (Apple keys, Google service accounts) are not environment variables: each app holds its own, set in the dashboard or with the REST API, and the server stores them encrypted (see [Encryption key](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/self-hosting.md#encryption-key)).
@@ -4672,6 +4688,7 @@ Webhooks are delivered **at least once**, as with RevenueCat: a replica killed a
 | `REVENUEDOT_BACKGROUND_JOBS` | `on` | `off` keeps a replica to requests only |
 | `REVENUEDOT_TICK_INTERVAL_MS` | `30000` | How often each replica tries to run the background job |
 | `REVENUEDOT_SHUTDOWN_DELAY_MS` | `5000` | After SIGTERM, how long a replica keeps answering while `/readyz` says 503, so the load balancer stops sending it requests |
+| `REVENUEDOT_HEARTBEAT_URL` | unset | A heartbeat monitor's https URL (Better Stack, Healthchecks.io). The replica that runs the background job pings it after each run, or `<url>/fail` after a failed run, so you are alerted when the job stops |
 | `REVENUEDOT_SHUTDOWN_TIMEOUT_MS` | `20000` | Longest wait for requests in flight and a running background job before the replica exits |
 | `DATABASE_POOL_MAX` | `10` | Postgres connections per replica (at least 2). Replicas times this must stay under the database's `max_connections` |
 | `REVENUEDOT_ARCHIVE_DIR` | `.data/archives` | Set `db` (or an S3 bucket with `REVENUEDOT_ARCHIVE_S3_*`): a folder on one replica's disk is gone when that replica is replaced. The chart and both Terraform setups set `db` |
@@ -5168,7 +5185,7 @@ Work through this list before real customers depend on your server. Run a real s
 - [ ] No secret key (`sk_...`) anywhere in an app.
 
 ## Your backend
-- [ ] Webhooks verify the `X-RevenueCat-Webhook-Signature` HMAC and deduplicate on `event.id`. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
+- [ ] Webhooks verify the `X-RevenueDot-Webhook-Signature` HMAC and deduplicate on `event.id`. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 - [ ] A test event reached your backend and was answered 200.
 - [ ] Secret keys used by your backend have only the permissions they need. See [Authentication](https://raw.githubusercontent.com/revenuedot/docs/main/api/authentication.md).
 - [ ] Failed deliveries are watched: `GET /v2/projects/{project_id}/setup_health` lists failing webhooks.
@@ -9131,7 +9148,6 @@ You need:
 | `revenuedot import --from-revenuecat` | Imports the catalog, then customers page by page | `--rc-project`, `--to`; asks for both keys |
 | `revenuedot import verify` | Compares every customer's active entitlements between RevenueCat and RevenueDot | `--rc-project`, `--to`; asks for both keys |
 | `revenuedot import plan` | Prints the cutover steps with your app ids and URLs filled in | `--to` (`--rc-project` optional); asks for the RevenueDot key |
-| `revenuedot import owners` | Finds the RevenueCat customer behind each App Store and Google Play subscription RevenueDot holds, then imports those customers | `--rc-project`, `--to`; asks for both keys |
 
 ## Flags
 | Flag | Meaning | Default |
@@ -9148,8 +9164,6 @@ You need:
 | `--google-tokens <csv>` | Google Play purchase tokens you already have | none |
 | `--no-public-keys` | Keep RevenueDot's own SDK keys instead of copying RevenueCat's | off (keys are copied) |
 | `--emit-events` | Record lifecycle events and send webhooks for imported purchases | off |
-| `--since-days <n>` | `import owners`: only subscriptions with access in the last n days | 35 |
-| `--all` | `import owners`: every subscription, however long ago it ended | off |
 | `--json` | Print the report as JSON | off |
 | `-h`, `--help` | Show help | |
 
@@ -9219,19 +9233,6 @@ npx revenuedot import verify --rc-project proj... --to https://revenuedot.exampl
 ```
 For every customer it compares the active entitlements (by identifier), their expiry dates, and how many subscriptions give access. It prints totals for customers, active subscriptions and active entitlements on both sides, then each difference, and exits with `1` when there is one. Purchases made since the last import show up as differences: run the import again, then verify again. `--limit` and `--concurrency` work here too.
 
-## Bring over the customer behind each store subscription
-```bash
-npx revenuedot import owners --rc-project proj... --to https://revenuedot.example.com --dry-run
-npx revenuedot import owners --rc-project proj... --to https://revenuedot.example.com
-```
-RevenueCat's customer list leaves some customers out, and an [import from Apple](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md) creates subscribers RevenueDot never saw in an app, on a new anonymous id. Their subscriptions are complete, but their customers lack the app user id and the attributes integrations match on, such as `$firebaseAppInstanceId` for Google Analytics, `$idfa` and `$fbAnonId` for Meta, and `$email`. `import owners` closes that gap:
-
-1. It lists the project's production App Store and Google Play subscriptions with access in the last 35 days (`--since-days`, or `--all`), with each one's customer (`GET /v2/projects/{project_id}/import/store_chains`).
-2. For each, it asks RevenueCat which customer holds it, with [Search subscriptions](https://www.revenuecat.com/docs/api-v2#tag/Subscription/operation/search-subscriptions) by any of its App Store transaction ids or Google Play order ids.
-3. It imports those RevenueCat customers with `keep_stored`: their app user ids and attributes, and no events, webhooks or integration deliveries. A newer attribute value RevenueDot already has stays. The catalog and SDK keys are only read, to match ids: nothing in them changes.
-
-With `keep_stored`, RevenueDot's own subscriptions and purchases stand as they are, since RevenueDot may know newer facts than RevenueCat (a refund, auto-renew turned off), and none is added. When RevenueDot holds one of the customer's subscriptions or purchases on a customer no app ever used, that customer is merged into RevenueCat's customer, with its rows, revenue and history. One another app user holds (restored or transferred since the switch) stays with them, whether or not it is in the window, so an import never undoes a transfer. The report counts subscriptions held by the same customer in both systems, adopted ones, ones RevenueCat does not know (bought after the switch), and the ones left alone. `--dry-run` prints the report and writes nothing. Running it again changes nothing.
-
 ## Print the cutover plan
 ```bash
 npx revenuedot import plan --to https://revenuedot.example.com --rc-project proj...
@@ -9263,7 +9264,7 @@ abcdefghijk.AO-J1Oz...,GPA.3312-8841-2231-55120
 ```
 
 ## The server endpoints it calls
-The importer writes through three RevenueDot endpoints and reads one more. They are RevenueDot extensions, not part of RevenueCat's API. You can call them yourself, for example to import from your own database. All take a secret key.
+The importer writes through three RevenueDot endpoints. They are RevenueDot extensions, not part of RevenueCat's API. You can call them yourself, for example to import from your own database. All take a secret key.
 
 **`POST /v2/projects/{project_id}/import/customers`** takes up to 100 customers per call. It needs the `customer_information:customers:read_write` permission.
 ```bash
@@ -9295,7 +9296,6 @@ curl -s -X POST https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/cu
 - Subscriptions are keyed the way the stores report them: App Store by `original_transaction_id`, Google Play by `purchase_token` (send it when you have it), others by `store_subscription_identifier`.
 - `emit_events` (default `false`): `true` records lifecycle events and queues webhooks as if the purchases just happened.
 - `resolve_store_ids` (default `true`): use the app's store credentials, when set, to confirm Apple original transaction ids and look up Google purchase tokens.
-- `keep_stored` (default `false`): normally the import writes the source's state of each subscription and purchase, and moves one another customer holds to the imported customer. With `true` it writes only the customer's ids and attributes. When one of the customer's subscriptions or purchases is stored here on a customer no app ever used (seen by no SDK, with only anonymous app user ids), that customer is merged into the imported one, with its rows, revenue and history. Nothing else about subscriptions or purchases changes, and ones not stored here are skipped. `import owners` sets it.
 - Each customer's `status` is `created`, `updated` or `merged`. Customers that share an alias with an existing customer merge into one.
 - Subscriptions that already ended import as expired, so the expiration job sends nothing for old history.
 
@@ -9307,14 +9307,6 @@ curl -s -X POST https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/ap
 ```
 ```json
 {"object":"public_api_key","id":"pk_app1a2b3c4d","key":"appl_AbCdEfGhIjKlMnOp","environment":"production","app_id":"app1a2b3c4d","created_at":1790798214712}
-```
-
-**`GET /v2/projects/{project_id}/import/store_chains`** lists the project's production App Store and Google Play subscriptions in id order, each with its customer's app user ids and `owner_seen_in_app` (false for a customer no app has used, such as one an Apple history import made). `access_since` (milliseconds) keeps those with access since then; pages of up to 1,000 with `limit` and `starting_after`. It needs `customer_information:customers:read`.
-```bash
-curl -s "https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/store_chains?access_since=1790000000000" -H "Authorization: Bearer $SECRET_KEY"
-```
-```json
-{"object":"list","items":[{"object":"store_chain","id":"sub_7f3k2","store":"app_store","product_identifier":"pro_annual","store_key":"2000000612345678","original_transaction_id":"2000000612345678","store_transaction_id":"2000000712345678","access_ends_at":1798761600000,"customer_id":"cus_a1b2c3","app_user_ids":["$RCAnonymousID:0f1e2d3c4b5a69788796a5b4c3d2e1f0"],"owner_seen_in_app":false}],"next_page":null,"url":"/v2/projects/proj1a2b3c4d/import/store_chains"}
 ```
 
 **`GET /v2/projects/{project_id}/import/status`** counts what is in the project and how many Google Play subscriptions still wait for a purchase token. It needs `customer_information:customers:read`.
@@ -9444,7 +9436,7 @@ In **proxy mode** you add a few lines: set the proxy URL before `configure`, tur
 | Flutter web | Does not work | Works |
 | Proxy URL | Required: `https://api.revenuedot.app` for RevenueDot Cloud, or your own server | Not needed for RevenueDot Cloud (the default host); required when you self-host |
 
-**Keys:** if you ran the [importer](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/importer.md), each app keeps its RevenueCat public key, so the `apiKey` lines below stay as they are. Otherwise use the keys RevenueDot shows for each app.
+**Keys:** if you ran the [importer](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/importer.md), each app keeps its RevenueCat public key, so the `apiKey` lines below stay as they are. Otherwise use the keys RevenueDot shows for each app. To ship a RevenueDot key instead, issue one with [`POST /v2/projects/{project_id}/apps/{app_id}/public_api_keys`](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#apps): the RevenueCat key keeps working as a legacy key for builds already in users' hands.
 
 **Sync once:** `syncPurchases()` sends the device's store purchases to RevenueDot, so current subscribers keep access even where their history was not imported. On Google Play it also delivers any purchase token the importer could not find. Call it once, on the first launch after the update.
 
@@ -9763,7 +9755,7 @@ Sources: [`apps/server/src/routes/sdk.ts`](https://github.com/revenuedot/revenue
 
 ## Webhooks
 - **Payload:** RevenueCat's shape, `{ "api_version": "1.0", "event": { ... } }`, sent as a `POST` with JSON.
-- **Headers:** an optional `Authorization` header you configure, plus `X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>` signed with your `whsec_...` secret, and `User-Agent: RevenueDot-Webhooks/1.0`.
+- **Headers:** an optional `Authorization` header you configure, plus `X-RevenueDot-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>` signed with your `whsec_...` secret (the same value also as `X-RevenueCat-Webhook-Signature`), and `User-Agent: RevenueDot-Webhooks/1.0`.
 - **Delivery:** only HTTP 200 counts as delivered. Failed deliveries retry after 2.5, 5, 10, 20 and 40 minutes, then stop. Each attempt times out after 60 seconds. You can retry by hand in the dashboard or the API.
 - **Event types sent today (20 of 22):** `INITIAL_PURCHASE`, `RENEWAL`, `CANCELLATION`, `UNCANCELLATION`, `NON_RENEWING_PURCHASE`, `SUBSCRIPTION_PAUSED`, `EXPIRATION`, `BILLING_ISSUE`, `PRODUCT_CHANGE`, `SUBSCRIPTION_EXTENDED`, `REFUND_REVERSED`, `TRANSFER`, `PRICE_INCREASE_CONSENT_REQUIRED`, `PRICE_INCREASE_CONSENT_APPROVED`, `VIRTUAL_CURRENCY_TRANSACTION`, `EXPERIMENT_ENROLLMENT`, `PURCHASE_REDEEMED`, `TEST`, and `SUBSCRIBER_ALIAS` and `EXPERIMENT_EXPOSURE` to webhooks whose filter names them.
 - **RevenueDot's own types, opt-in:** `FUNNEL_VIEWED`, `FUNNEL_STEP_COMPLETED` and `FUNNEL_PURCHASE` from [funnels](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/funnels.md), sent only to webhooks whose filter names them.
@@ -9821,8 +9813,8 @@ One RevenueDot server answers every API below on one port. The reference is gene
 |---|---|---|---|---|
 | SDK endpoints and store notifications | `/v1/...`, `/rcbilling/...` | public app key | 75 | [SDK endpoints](https://raw.githubusercontent.com/revenuedot/docs/main/api/sdk-endpoints.md) |
 | REST API v1 | `/v1/subscribers/...` | secret key | 10 | [REST API v1](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v1.md) |
-| REST API v2 | `/v2/projects/...` | secret key or dashboard session | 183 | [REST API v2](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md) |
-| RevenueDot extensions | `/v2/...`, `/auth/...`, `/oauth/...`, `/pay/...` | secret key, session or none | 303 | [Extensions](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md) |
+| REST API v2 | `/v2/projects/...` | secret key or dashboard session | 185 | [REST API v2](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md) |
+| RevenueDot extensions | `/v2/...`, `/auth/...`, `/oauth/...`, `/pay/...` | secret key, session or none | 302 | [Extensions](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md) |
 | RevenueDot Enterprise | `/v2/enterprise`, `/v2/organizations/...`, `/sso/...`, `/scim/v2/...` | session, SCIM token or none | 65 | [Enterprise](https://raw.githubusercontent.com/revenuedot/docs/main/api/enterprise.md) |
 | Webhooks (sent by RevenueDot) | your URL | HMAC signature | 30 event types | [Webhook events](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md) |
 
@@ -14090,10 +14082,10 @@ RevenueDot-only endpoints are on [Extensions](https://raw.githubusercontent.com/
 
 Base URL: your server, for example `http://localhost:8787` or `https://revenuedot.example.com`. The examples read `REVENUEDOT_URL`, `PUBLIC_KEY`, `SECRET_KEY` and `PROJECT_ID` from your shell.
 
-## Operations on this page (183)
+## Operations on this page (185)
 
 - **Projects**: [List projects](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-projects), [Create a project](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-a-project)
-- **Apps**: [List apps](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-apps), [Create an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-an-app), [Get an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-app), [Update an app and its store credentials](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#update-an-app-and-its-store-credentials), [Delete an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#delete-an-app), [Get an app's public SDK key](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-apps-public-sdk-key), [Get a StoreKit configuration file](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-a-storekit-configuration-file), [Issue a subscriber access token](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#issue-a-subscriber-access-token), [List the products in the app's store](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-the-products-in-the-apps-store), [Import products from the app's store](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#import-products-from-the-apps-store), [Import subscribers from Apple](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#import-subscribers-from-apple), [List imports from Apple](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-imports-from-apple)
+- **Apps**: [List apps](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-apps), [Create an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-an-app), [Get an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-app), [Update an app and its store credentials](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#update-an-app-and-its-store-credentials), [Delete an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#delete-an-app), [Get an app's public SDK keys](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-apps-public-sdk-keys), [Issue a new public SDK key](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#issue-a-new-public-sdk-key), [Get a StoreKit configuration file](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-a-storekit-configuration-file), [Issue a subscriber access token](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#issue-a-subscriber-access-token), [List the products in the app's store](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-the-products-in-the-apps-store), [Import products from the app's store](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#import-products-from-the-apps-store), [Import subscribers from Apple](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#import-subscribers-from-apple), [List imports from Apple](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-imports-from-apple), [Import purchases from Apple by transaction id](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#import-purchases-from-apple-by-transaction-id)
 - **Products**: [List products](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-products), [Create a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-a-product), [Get a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-a-product), [Update a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#update-a-product), [Delete a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#delete-a-product), [List a product's prices](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-a-products-prices), [List a product's prices (old path)](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-a-products-prices-old-path), [Add Test Store prices](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#add-test-store-prices), [Change a Test Store price](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#change-a-test-store-price), [Remove a Test Store price](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#remove-a-test-store-price), [Archive a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#archive-a-product), [Unarchive a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#unarchive-a-product), [Create the product in its store](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-the-product-in-its-store)
 - **Entitlements**: [List entitlements](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-entitlements), [Create an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-an-entitlement), [Get an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-entitlement), [Rename an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#rename-an-entitlement), [Delete an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#delete-an-entitlement), [Archive an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#archive-an-entitlement), [Unarchive an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#unarchive-an-entitlement), [List an entitlement's products](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-an-entitlements-products), [Attach products to an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#attach-products-to-an-entitlement), [Detach products from an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#detach-products-from-an-entitlement)
 - **Offerings**: [List offerings](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-offerings), [Create an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-an-offering), [Get an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-offering), [Update an offering or make it current](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#update-an-offering-or-make-it-current), [Delete an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#delete-an-offering), [Duplicate an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#duplicate-an-offering), [Archive an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#archive-an-offering), [Unarchive an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#unarchive-an-offering)
@@ -14297,7 +14289,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID" -H "Authorization
 `POST /v2/projects/{project_id}/apps/{app_id}` · Auth: secret key or dashboard session · Permissions: `project_configuration:apps:read_write`
 
 Send only the store object of the app's own type. A field set to null removes that credential; other values replace it.
-RevenueDot extensions in the store object: `notification_forward_url` (copy store notifications to another URL, for example RevenueCat during a dual run; null or "" turns it off), `track_new_purchases`, `allow_unsigned_receipts`, `xcode_certificate`, `app_apple_id`, `pubsub_audience`, `pubsub_service_account`; Amazon `shared_secret`, `sns_topic_arn`; Stripe `stripe_secret_key`, `stripe_webhook_secret`, `stripe_account_id`, `app_user_id_source` (metadata, customer_id, anonymous), `app_user_id_metadata_key`, `register_on` (invoice_paid, invoice_created); Paddle `paddle_webhook_secret`, `app_user_id_source` (custom_data, anonymous), `app_user_id_custom_data_key`; Galaxy Store `galaxy_iap_public_key`. See [App Store setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md), [Google Play setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/google-play.md), [Amazon Appstore setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/amazon-appstore.md), [Stripe setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/stripe.md), [Paddle setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/paddle.md), [Roku setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/roku.md) and [Galaxy Store setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/galaxy-store.md).
+RevenueDot extensions in the store object: `notification_forward_url` (copy store notifications to another URL, for example RevenueCat during a dual run; null or "" turns it off), `track_new_purchases`, `allow_unsigned_receipts`, `allow_xcode_storekit1_receipts`, `xcode_certificate`, `app_apple_id`, `pubsub_audience`, `pubsub_service_account`; Amazon `shared_secret`, `sns_topic_arn`; Stripe `stripe_secret_key`, `stripe_webhook_secret`, `stripe_account_id`, `app_user_id_source` (metadata, customer_id, anonymous), `app_user_id_metadata_key`, `register_on` (invoice_paid, invoice_created); Paddle `paddle_webhook_secret`, `app_user_id_source` (custom_data, anonymous), `app_user_id_custom_data_key`; Galaxy Store `galaxy_iap_public_key`. See [App Store setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md), [Google Play setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/google-play.md), [Amazon Appstore setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/amazon-appstore.md), [Stripe setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/stripe.md), [Paddle setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/paddle.md), [Roku setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/roku.md) and [Galaxy Store setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/galaxy-store.md).
 
 **Path parameters**
 
@@ -14372,9 +14364,11 @@ Example 200 response:
 }
 ```
 
-### Get an app's public SDK key
+### Get an app's public SDK keys
 
 `GET /v2/projects/{project_id}/apps/{app_id}/public_api_keys` · Auth: secret key or dashboard session · Permissions: `project_configuration:apps:read`
+
+The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`, id `pk_<app>_<last 8 characters of the key>`): earlier keys that still work for builds that ship them. Most apps have one key.
 
 **Path parameters**
 
@@ -14391,7 +14385,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/public_api_keys" -
 
 **Responses**
 
-- **200**: One key. Returns a list of [PublicApiKey](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#publicapikey).
+- **200**: The current key, then any legacy keys. Returns a list of [PublicApiKey](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#publicapikey).
 - **401**: No API key, or an unknown one. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
 - **403**: The key lacks a permission, or a public key was used. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
 - **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
@@ -14408,11 +14402,53 @@ Example 200 response:
       "key": "test_ea5120a23e7b9626f8eff225a627762c",
       "environment": "sandbox",
       "app_id": "appvnrm0a5h",
-      "created_at": 1790800900758
+      "created_at": 1790800900758,
+      "legacy": false
     }
   ],
   "next_page": null,
   "url": "/v2/projects/proj18pzzkao/apps/appvnrm0a5h/public_api_keys"
+}
+```
+
+### Issue a new public SDK key
+
+`POST /v2/projects/{project_id}/apps/{app_id}/public_api_keys` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
+
+Gives the app a new public SDK key for the builds you ship next. The key it replaces keeps working as a legacy key, so app versions already in users' hands keep their purchases. Use it after the importer kept a RevenueCat key, so new builds carry a RevenueDot key. An app keeps its 20 newest legacy keys.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+
+**Example request**
+
+```bash
+curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/public_api_keys" -H "Authorization: Bearer $SECRET_KEY"
+```
+
+**Responses**
+
+- **201**: The new key. Returns [PublicApiKey](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#publicapikey).
+- **401**: No API key, or an unknown one. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **409**: It already exists, or it conflicts with another object. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+
+Example 201 response:
+
+```json
+{
+  "object": "public_api_key",
+  "id": "pk_appvnrm0a5h",
+  "key": "appl_3f9c2b7e41d84a06b5e1c9d27a8f4e10",
+  "environment": "production",
+  "app_id": "appvnrm0a5h",
+  "created_at": 1790800900758,
+  "legacy": false
 }
 ```
 
@@ -14744,6 +14780,98 @@ Example 200 response:
   ],
   "next_page": null,
   "url": "/v2/projects/proj18pzzkao/apps/app1a2b3c4d/apple_history_imports"
+}
+```
+
+### Import purchases from Apple by transaction id
+
+`POST /v2/projects/{project_id}/apps/{app_id}/actions/import_apple_transactions` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
+
+Reads up to 25 App Store purchases from Apple by transaction id ([Get Transaction History](https://developer.apple.com/documentation/appstoreserverapi/get-transaction-history) and [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)) and saves each with Apple's current state. For subscribers Apple's notification history no longer names, such as yearly subscribers last billed more than 180 days ago. See [the guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md#older-yearly-subscribers-import-by-transaction-id).
+
+- A subscription chain gets its latest period and renewal state (grace period, billing retry, auto-renew, refund), and each earlier period's sale goes into the ledger once. Only the named purchase is saved, not the customer's other purchases.
+- History is quiet, like the history import: no webhook, integration or first-sale email. Events are dated at Apple's dates; sales count as imported history. A chain that has ended gets its expiration, delivered nowhere.
+- What Apple may still announce is news: a period billed in the last 7 days (Apple's retry window), or a change to the period RevenueDot already has (auto-renew, billing issue, refund), is applied as a notification would be and announced once.
+- The purchase stays with its current owner, unless that is an anonymous customer no app ever used, which is merged into `app_user_id`. A purchase RevenueDot does not know is created on `app_user_id`, else on the transaction's `appAccountToken`, else on a new anonymous customer.
+- Running it again changes nothing.
+
+200 with one result per transaction id. A purchase Apple's rate limit or an outage stopped comes back `failed` with `retryable: true`. 422 `unprocessable_entity_error` when the app has no In-App Purchase key; 400 for an app that is not an App Store app or an id that is not an App Store transaction id; 409 `resource_locked_error` (retryable) while an import of Apple's notification history runs for the app.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `transactions` | array of object | yes |  |
+| `transactions[].transaction_id` | string | yes | Any App Store transaction id of the purchase: a subscription's original or latest one, or a one-time purchase's. |
+| `transactions[].app_user_id` | string or null | no | The app user id that owns the purchase, by your records (for example RevenueCat's). Optional. |
+| `environment` | `production`, `sandbox` | no | Default `production`. |
+
+**Example request**
+
+```bash
+curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/actions/import_apple_transactions" -H "Authorization: Bearer $SECRET_KEY" \
+  -H "Content-Type: application/json" -d '{"transactions":[{"transaction_id":"350001234567891","app_user_id":"user_42"},{"transaction_id":"350009876543210"}]}'
+```
+
+**Responses**
+
+- **200**: The results. Returns [AppleTransactionImport](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#appletransactionimport).
+- **400**: The request is invalid. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **401**: No API key, or an unknown one. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **409**: It already exists, or it conflicts with another object. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **422**: The request is valid but cannot be done in this state or for this store. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+
+Example 200 response:
+
+```json
+{
+  "object": "apple_transaction_import",
+  "app_id": "app1a2b3c4d",
+  "environment": "production",
+  "counts": {
+    "created": 1,
+    "updated": 0,
+    "unchanged": 0,
+    "not_found": 1,
+    "failed": 0
+  },
+  "items": [
+    {
+      "transaction_id": "350001234567891",
+      "status": "created",
+      "original_transaction_id": "350001112223334",
+      "product_identifier": "pro_annual",
+      "customer_id": "cus_8f2k3j4h5g6d7s8a",
+      "app_user_id": "user_42",
+      "expires_at": 1812345600000,
+      "active": true,
+      "sales_added": 1,
+      "error": null,
+      "retryable": false
+    },
+    {
+      "transaction_id": "350009876543210",
+      "status": "not_found",
+      "original_transaction_id": null,
+      "product_identifier": null,
+      "customer_id": null,
+      "app_user_id": null,
+      "expires_at": null,
+      "active": null,
+      "sales_added": 0,
+      "error": "The App Store (production) has no transaction 350009876543210.",
+      "retryable": false
+    }
+  ]
 }
 ```
 
@@ -20523,7 +20651,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/integrations/webhooks" -H "Auth
 
 `POST /v2/projects/{project_id}/integrations/webhooks` · Auth: secret key or dashboard session · Permissions: `project_configuration:integrations:read_write`
 
-The answer includes `signing_secret` (whsec_...) once. Store it: it verifies the `X-RevenueCat-Webhook-Signature` header. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
+The answer includes `signing_secret` (whsec_...) once. Store it: it verifies the `X-RevenueDot-Webhook-Signature` header (also sent as `X-RevenueCat-Webhook-Signature`). See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 
 **Path parameters**
 
@@ -21365,6 +21493,37 @@ Only the object for the app's own `type` is present. Store secrets are never ret
 | `started_at` | integer or null | yes | The background job first worked on it. Epoch milliseconds, or null. |
 | `finished_at` | integer or null | yes | Done or given up. Epoch milliseconds, or null. |
 
+### AppleTransactionImport
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `object` | `apple_transaction_import` | yes |  |
+| `app_id` | string | yes |  |
+| `environment` | `production`, `sandbox` | yes |  |
+| `counts` | object | yes |  |
+| `counts.created` | integer | yes |  |
+| `counts.updated` | integer | yes |  |
+| `counts.unchanged` | integer | yes |  |
+| `counts.not_found` | integer | yes |  |
+| `counts.failed` | integer | yes |  |
+| `items` | array of AppleTransactionImportItem | yes | One per distinct transaction id, in the order sent. |
+
+### AppleTransactionImportItem
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `transaction_id` | string | yes | The transaction id sent. |
+| `status` | `created`, `updated`, `unchanged`, `not_found`, `failed` | yes | `created`: RevenueDot did not have the purchase. `updated`: it changed (Apple's state, the owner, or a sale added). `not_found`: Apple does not know the id in this environment. |
+| `original_transaction_id` | string or null | yes | The subscription chain's original transaction id; null for a one-time purchase. |
+| `product_identifier` | string or null | yes | The product, by Apple's latest transaction. |
+| `customer_id` | string or null | yes | The customer that owns the purchase now. |
+| `app_user_id` | string or null | yes | That customer's app user id: the one sent when it is theirs. |
+| `expires_at` | integer or null | yes | When access ends: the grace period's end when there is one, else the period's. Epoch milliseconds, or null. |
+| `active` | boolean or null | yes | Whether the purchase gives access now. |
+| `sales_added` | integer | yes | Earlier periods' sales added to the ledger. |
+| `error` | string or null | yes | Why it failed or was not found. |
+| `retryable` | boolean | yes | Apple's rate limit or an outage stopped it: send it again later. |
+
 ### Collaborator
 
 | Field | Type | Required | Description |
@@ -21800,6 +21959,7 @@ Counts and totals carry only `value`. The control has no `lift` or `chance_to_be
 | `environment` | `production`, `sandbox` | yes |  |
 | `app_id` | string | yes |  |
 | `created_at` | integer | yes | Creation time. Epoch milliseconds. |
+| `legacy` | boolean | no | RevenueDot extension: an earlier key that still works for builds that ship it. |
 
 ### Purchase
 
@@ -21944,7 +22104,7 @@ These endpoints exist only in RevenueDot. They use the same auth, errors and lis
 
 Base URL: your server, for example `http://localhost:8787` or `https://revenuedot.example.com`. The examples read `REVENUEDOT_URL`, `PUBLIC_KEY`, `SECRET_KEY` and `PROJECT_ID` from your shell.
 
-## Operations on this page (303)
+## Operations on this page (302)
 
 - **Dashboard auth**: [Whether sign-up is open](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#whether-sign-up-is-open), [Create a dashboard account](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#create-a-dashboard-account), [Sign in](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#sign-in), [Sign out](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#sign-out), [The signed-in user and their projects](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#the-signed-in-user-and-their-projects), [Update account settings](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#update-account-settings), [Email a password reset link](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#email-a-password-reset-link), [Check a password reset link](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#check-a-password-reset-link), [Set a new password from a reset link](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#set-a-new-password-from-a-reset-link), [Confirm an email address](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#confirm-an-email-address), [Send a new confirmation email](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#send-a-new-confirmation-email), [Look up an invite](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#look-up-an-invite), [Accept an invite](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#accept-an-invite)
 - **Account settings**: [Finish a sign-in with a two-factor code](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#finish-a-sign-in-with-a-two-factor-code), [Sign out of every session](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#sign-out-of-every-session), [Change the account's email](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#change-the-accounts-email), [Cancel a waiting email change](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#cancel-a-waiting-email-change), [Confirm an email change](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#confirm-an-email-change), [Change the password](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#change-the-password), [List signed-in sessions](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#list-signed-in-sessions), [Sign out one session](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#sign-out-one-session), [Sign out every other session](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#sign-out-every-other-session), [Start two-factor setup](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#start-two-factor-setup), [Turn two-factor authentication on](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#turn-two-factor-authentication-on), [Turn two-factor authentication off](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#turn-two-factor-authentication-off), [Make new recovery codes](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#make-new-recovery-codes), [List OAuth tokens you granted](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#list-oauth-tokens-you-granted), [Revoke an OAuth token](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#revoke-an-oauth-token), [List connected Stripe accounts](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#list-connected-stripe-accounts), [List your projects with role and plan](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#list-your-projects-with-role-and-plan), [What deleting the account would do](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#what-deleting-the-account-would-do), [Delete the account](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#delete-the-account), [Get notification choices](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#get-notification-choices), [Open an email's unsubscribe link](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#open-an-emails-unsubscribe-link), [Unsubscribe from one email](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#unsubscribe-from-one-email), [Open a product email's unsubscribe link](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#open-a-product-emails-unsubscribe-link), [Unsubscribe from product emails](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#unsubscribe-from-product-emails), [Open a welcome email's path link](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#open-a-welcome-emails-path-link), [Record that the reader is switching from RevenueCat](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#record-that-the-reader-is-switching-from-revenuecat), [Open a one-click answer link from an email](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#open-a-one-click-answer-link-from-an-email), [Record a one-click answer from an email](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#record-a-one-click-answer-from-an-email), [Choose a project's emails](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#choose-a-projects-emails), [The display currency's exchange rate](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#the-display-currencys-exchange-rate)
@@ -21972,7 +22132,7 @@ Base URL: your server, for example `http://localhost:8787` or `https://revenuedo
 - **Dashboard data**: [Daily history of an overview metric](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#daily-history-of-an-overview-metric), [Dashboard rows for customers](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#dashboard-rows-for-customers), [Overview cards summed across your projects](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#overview-cards-summed-across-your-projects), [Transactions across your projects](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#transactions-across-your-projects)
 - **Data moves**: [List the project's exports](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#list-the-projects-exports), [Export the whole project](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#export-the-whole-project), [Get the latest export](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#get-the-latest-export), [Get an export](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#get-an-export), [Delete an export's files now](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#delete-an-exports-files-now), [Do the next slice of an export now](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#do-the-next-slice-of-an-export-now), [Download an archive](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#download-an-archive), [Get the project's move state](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#get-the-projects-move-state), [Move the project to another server (run by this server)](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#move-the-project-to-another-server-run-by-this-server), [Do the next step of the move now](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#do-the-next-step-of-the-move-now), [Switch to the target](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#switch-to-the-target), [Pause writes for the last copy](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#pause-writes-for-the-last-copy), [Forward the paused project to its new server](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#forward-the-paused-project-to-its-new-server), [Serve the project here again](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#serve-the-project-here-again), [Create an import token (Receive a project)](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#create-an-import-token-receive-a-project), [List your moves into this server](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#list-your-moves-into-this-server), [Check or start loading an archive](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#check-or-start-loading-an-archive), [Get an import](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#get-an-import), [List the project's collaborators to invite](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#list-the-projects-collaborators-to-invite), [Verify the copy](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#verify-the-copy), [Put the project live here](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#put-the-project-live-here)
 - **Cloud billing**: [The account's plan, go-live stage, usage and invoices](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#the-accounts-plan-go-live-stage-usage-and-invoices), [Start Pro with Stripe Checkout](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#start-pro-with-stripe-checkout), [Open the Stripe Customer Portal](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#open-the-stripe-customer-portal), [Webhook of RevenueDot's own Stripe account](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#webhook-of-revenuedots-own-stripe-account)
-- **Migration import**: [Import customers with their purchases](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#import-customers-with-their-purchases), [Keep an app's existing SDK key](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#keep-an-apps-existing-sdk-key), [List store subscriptions with their owners](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#list-store-subscriptions-with-their-owners), [What still needs attention after an import](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#what-still-needs-attention-after-an-import)
+- **Migration import**: [Import customers with their purchases](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#import-customers-with-their-purchases), [Keep an app's existing SDK key](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#keep-an-apps-existing-sdk-key), [What still needs attention after an import](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#what-still-needs-attention-after-an-import)
 - **Web billing**: [List web discounts with their settings](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#list-web-discounts-with-their-settings), [Get the Web page: providers and checklist](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#get-the-web-page-providers-and-checklist), [Get a Stripe app's web config](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#get-a-stripe-apps-web-config), [Save a Stripe app's web config](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#save-a-stripe-apps-web-config), [List a Stripe app's web products](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#list-a-stripe-apps-web-products), [Create a web product in Stripe](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#create-a-web-product-in-stripe), [Get the project's web address and custom domain](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#get-the-projects-web-address-and-custom-domain), [Change the project's slug or custom domain](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#change-the-projects-slug-or-custom-domain), [Check the custom domain's DNS records](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#check-the-custom-domains-dns-records)
 - **Stripe Connect**: [Get a Stripe app's Connect status](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#get-a-stripe-apps-connect-status), [Start connecting a Stripe account](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#start-connecting-a-stripe-account), [Finish connecting (from the callback page)](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#finish-connecting-from-the-callback-page), [Disconnect the Stripe account](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#disconnect-the-stripe-account)
 - **Purchase links**: [List purchase links](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#list-purchase-links), [Create a purchase link](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#create-a-purchase-link), [Get a purchase link](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#get-a-purchase-link), [Update a purchase link](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#update-a-purchase-link), [Delete a purchase link](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#delete-a-purchase-link)
@@ -31133,7 +31293,6 @@ Google subscriptions without `purchase_token` are keyed `needs_token_refresh:<or
 | `customers[].purchases[].country` | string or null | no |  |
 | `emit_events` | boolean | no | Default false. |
 | `resolve_store_ids` | boolean | no | Default true: use the app's store credentials to confirm Apple ids and find Google tokens. |
-| `keep_stored` | boolean | no | Default false. True writes only the customer's ids and attributes; a stored subscription or purchase of the customer held by a customer no app ever used merges that customer into the imported one. Nothing else about subscriptions or purchases changes; ones not stored are skipped. |
 
 **Example request**
 
@@ -31173,7 +31332,7 @@ Example 200 response:
 
 `POST /v2/projects/{project_id}/import/apps/{app_id}/public_key` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
 
-Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store.
+Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store, and no other app may use the key, current or legacy. The key it replaces keeps working as a legacy key. Sending a key the app already keeps as a legacy key changes nothing, so re-running the importer never undoes a key you issued.
 
 **Path parameters**
 
@@ -31203,67 +31362,6 @@ curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/import/apps/$APP_ID/pub
 - **403**: The key lacks a permission, or a public key was used. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#v2error).
 - **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#v2error).
 - **409**: It already exists, or it conflicts with another object. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#v2error).
-
-### List store subscriptions with their owners
-
-`GET /v2/projects/{project_id}/import/store_chains` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `customer_information:customers:read`
-
-Production App Store and Google Play subscriptions in the project, in id order, each with its owner's app user ids. `npx revenuedot import owners` reads it to find each subscription's customer in RevenueCat. Read-only.
-
-**Path parameters**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `project_id` | string | yes | Project id (proj...). |
-
-**Query parameters**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `access_since` | integer | no | Milliseconds since 1970: only subscriptions whose access runs past this time, or never ends. Default: all. |
-| `limit` | integer | no | Default 500, at most 1000. |
-| `starting_after` | string | no | Id of the last item of the previous page. Use `next_page` instead of building it. |
-
-**Example request**
-
-```bash
-curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/import/store_chains" -H "Authorization: Bearer $SECRET_KEY"
-```
-
-**Responses**
-
-- **200**: A page of store subscriptions.
-- **400**: The request is invalid. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#v2error).
-- **401**: No API key, or an unknown one. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#v2error).
-- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#v2error).
-- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md#v2error).
-
-Example 200 response:
-
-```json
-{
-  "object": "list",
-  "items": [
-    {
-      "object": "store_chain",
-      "id": "sub_7f3k2",
-      "store": "app_store",
-      "product_identifier": "pro_annual",
-      "store_key": "2000000612345678",
-      "original_transaction_id": "2000000612345678",
-      "store_transaction_id": "2000000712345678",
-      "access_ends_at": 1798761600000,
-      "customer_id": "cus_a1b2c3",
-      "app_user_ids": [
-        "$RCAnonymousID:0f1e2d3c4b5a69788796a5b4c3d2e1f0"
-      ],
-      "owner_seen_in_app": false
-    }
-  ],
-  "next_page": null,
-  "url": "/v2/projects/proj1a2b3c4d/import/store_chains"
-}
-```
 
 ### What still needs attention after an import
 
@@ -35314,6 +35412,7 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `environment` | `production`, `sandbox` | yes |  |
 | `app_id` | string | yes |  |
 | `created_at` | integer | yes | Creation time. Epoch milliseconds. |
+| `legacy` | boolean | no | RevenueDot extension: an earlier key that still works for builds that ship it. |
 
 ### Purchase
 
@@ -35488,6 +35587,7 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `last_forward.at` | integer | no |  |
 | `track_new_purchases` | boolean | no | Apply notifications about purchases this server has never seen. |
 | `allow_unsigned_receipts` | boolean | no | Accept StoreKit 1 receipts without the in-app purchase key. Development only. |
+| `allow_xcode_storekit1_receipts` | boolean | no | Accept StoreKit 1 test receipts from Xcode that verify against a certificate in xcode_certificate. Development only: every copy of Xcode can sign them. |
 | `credentials` | object | yes |  |
 | `credentials.subscription_key` | object | no |  |
 | `credentials.subscription_key.configured` | boolean | no |  |
@@ -38986,7 +39086,7 @@ Description: Every webhook event type RevenueDot sends, when each fires, its fie
 
 RevenueDot POSTs one JSON event per request to each matching webhook: `{ "api_version": "1.0", "event": { ... } }`. The payload matches RevenueCat's webhook format field for field, so existing handlers keep working. Set up, verify and test webhooks with the [webhooks guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 
-- **Headers:** `Content-Type: application/json`, `User-Agent: RevenueDot-Webhooks/1.0`, `X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>`, and your `Authorization` header when you set one.
+- **Headers:** `Content-Type: application/json`, `User-Agent: RevenueDot-Webhooks/1.0`, `X-RevenueDot-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>` (the same value also as `X-RevenueCat-Webhook-Signature`), and your `Authorization` header when you set one.
 - **Delivery:** only HTTP 200 counts. Anything else, or no answer within 60 seconds, is retried after 2.5, 5, 10, 20 and 40 minutes, then marked failed. Deliveries can repeat: deduplicate on `event.id`.
 - **Examples:** recorded from a RevenueDot server on 2026-09-30 with Test Store purchases. Events that the Test Store cannot produce (pause, product change, extension, refund reversal, uncancellation, price consent) show the same builder's output with App Store or Google Play values. `PURCHASE_REDEEMED` and the funnel events show the builder's output for a web checkout on a test-mode Stripe account.
 
@@ -42389,7 +42489,7 @@ The purchases SDK raises invalidReceiptError (code 8) when the backend rejects t
 ## Fix
 
 1. Compare the app's `bundle_id` or `package_name` on the server with the build you test.
-2. For StoreKit testing in Xcode, add the public certificate from your `.storekit` file as the app's `xcode_certificate` credential.
+2. For StoreKit testing in Xcode, save the certificate that signs your test purchases as the app's `xcode_certificate` credential: the x5c root of a test transaction's JWS for StoreKit 2, or the `.storekit` file's public certificate for StoreKit 1 receipts, which also need `allow_xcode_storekit1_receipts`.
 3. Read the server message in the underlying error; the 7103 message names the cause.
 4. Run the credential check on the app page: a wrong App Store key or Google service account is a server setup problem, not a bad receipt.
 
@@ -47950,7 +48050,7 @@ The RevenueDot webhook event BILLING_ISSUE means a subscription's renewal paymen
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -48040,7 +48140,7 @@ The RevenueDot webhook event CANCELLATION means a subscription will not renew, o
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -48130,7 +48230,7 @@ The RevenueDot webhook event EXPERIMENT_ENROLLMENT means a customer joined an of
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -48221,7 +48321,7 @@ The RevenueDot webhook event EXPERIMENT_EXPOSURE means a customer in an offering
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -48311,7 +48411,7 @@ The RevenueDot webhook event EXPIRATION means a customer's access has ended.
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -48385,7 +48485,6 @@ The RevenueDot webhook event INITIAL_PURCHASE means a customer bought a subscrip
 ## When it is sent
 
 - A subscription chain that RevenueDot has not seen before is recorded, from the SDK, a store notification (when new purchases are tracked), an import or a web checkout.
-- An App Store chain first seen more than 7 days after its current period began (an app restoring purchases from years ago, an annual subscriber who bought before the switch to RevenueDot) is recorded in the customer's history but sent to no webhook or integration, so no partner counts an old sale as new. Its EXPIRATION, when access ended long before, is recorded the same way; a refund made in the last 7 days is still sent. Other stores, promotional grants and Family Sharing are unaffected.
 - `period_type` is `TRIAL` for a free trial and `INTRO` for a paid introductory offer; `NORMAL` otherwise.
 - It is sent once per chain. A lapsed customer who comes back gets `RENEWAL`, not a second `INITIAL_PURCHASE`.
 
@@ -48401,7 +48500,7 @@ The RevenueDot webhook event INITIAL_PURCHASE means a customer bought a subscrip
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -48490,7 +48589,7 @@ The RevenueDot webhook event INVOICE_ISSUANCE is never sent, because RevenueDot 
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -48561,7 +48660,6 @@ The RevenueDot webhook event NON_RENEWING_PURCHASE means a customer made a one-t
 ## When it is sent
 
 - A one-time transaction is recorded for the first time.
-- An App Store purchase first seen more than 7 days after it was made (an app restoring old purchases) is recorded in the customer's history but sent to no webhook or integration; a refund of it made in the last 7 days is still sent.
 - Consumables, non-consumables, non-renewing subscriptions and lifetime products all use this type.
 - A refund of it is a `CANCELLATION` with `cancel_reason: CUSTOMER_SUPPORT`.
 
@@ -48577,7 +48675,7 @@ The RevenueDot webhook event NON_RENEWING_PURCHASE means a customer made a one-t
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -48666,7 +48764,7 @@ The RevenueDot webhook event PRICE_INCREASE_CONSENT_APPROVED means a customer ac
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -48755,7 +48853,7 @@ The RevenueDot webhook event PRICE_INCREASE_CONSENT_REQUIRED means a store asked
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -48844,7 +48942,7 @@ The RevenueDot webhook event PRODUCT_CHANGE means a customer switched a subscrip
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -48933,7 +49031,7 @@ The RevenueDot webhook event PURCHASE_REDEEMED means a web purchase was redeemed
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -49022,7 +49120,7 @@ The RevenueDot webhook event REFUND_REVERSED means the store took back a refund,
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -49111,7 +49209,7 @@ The RevenueDot webhook event RENEWAL means a subscription started a new paid per
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -49200,7 +49298,7 @@ The RevenueDot webhook event SUBSCRIBER_ALIAS means a new app user id was linked
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -49288,7 +49386,7 @@ The RevenueDot webhook event SUBSCRIPTION_EXTENDED means a subscription's curren
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -49377,7 +49475,7 @@ The RevenueDot webhook event SUBSCRIPTION_PAUSED means a Google Play subscriptio
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -49466,7 +49564,7 @@ The RevenueDot webhook event TEMPORARY_ENTITLEMENT_GRANT is never sent, because 
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -49552,7 +49650,7 @@ The RevenueDot webhook event TEST is a sample event that RevenueDot sends only w
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -49641,7 +49739,7 @@ The RevenueDot webhook event TRANSFER means a purchase moved from one customer t
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -49729,7 +49827,7 @@ The RevenueDot webhook event UNCANCELLATION means a customer turned auto-renew b
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -49818,7 +49916,7 @@ The RevenueDot webhook event VIRTUAL_CURRENCY_TRANSACTION means a customer was c
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -49999,7 +50097,7 @@ Yes. The importer can copy your existing public app keys, so apps already in you
 That is the design goal. Import customers and their current access, forward store notifications so RevenueCat and RevenueDot both stay current, compare them, then ship an app update with the proxy URL. See [Migrate from RevenueCat](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/README.md). The importer is not on npm yet; run it from source.
 
 ## Do webhooks look the same as RevenueCat's?
-Yes, same body shape and the same `X-RevenueCat-Webhook-Signature` style of header, with the same retry schedule of about 2.5, 5, 10, 20 and 40 minutes ([RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks)). Some event types are accepted in filters but never sent yet. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
+Yes, same body shape and an HMAC signature header (`X-RevenueDot-Webhook-Signature`, also sent as `X-RevenueCat-Webhook-Signature`), with the same retry schedule of about 2.5, 5, 10, 20 and 40 minutes ([RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks)). Some event types are accepted in filters but never sent yet. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 
 ## Does it have a dashboard?
 Yes. On RevenueDot Cloud it is at [app.revenuedot.app/login](https://app.revenuedot.app/login). It has overview metrics, customers, catalog, webhooks, API keys and setup health.
@@ -50627,8 +50725,8 @@ Sandbox transactions are signed by Apple, so RevenueDot verifies them like produ
 ## StoreKit testing in Xcode
 Xcode signs local test transactions with its own certificate, not Apple's ([Apple docs](https://developer.apple.com/documentation/xcode/setting-up-storekit-testing-in-xcode)). RevenueDot refuses them with code 7103 until you give it that certificate:
 
-1. Open your `.storekit` configuration file in Xcode and choose **Editor → Save Public Certificate**.
-2. Store the certificate on the app as the `xcode_certificate` credential. PEM text or base64 DER both work:
+1. Get the certificate that signs your test purchases. For StoreKit 2 (the SDK's default) it is the root certificate in the `x5c` header of a test transaction's JWS; each simulator has its own. For StoreKit 1 receipts it is Xcode's "StoreKit" certificate from **Editor → Save Public Certificate** in the `.storekit` editor, and the app also needs `allow_xcode_storekit1_receipts` set to `true`, because every copy of Xcode can sign those receipts ([sandbox testing](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/sandbox-testing.md#storekit-testing-in-xcode)).
+2. Store the certificate on the app as the `xcode_certificate` credential. PEM text (one or more certificates) or base64 DER works:
    ```bash
    CERT=$(base64 < StoreKitTestCertificate.cer | tr -d '\n')
    curl -s -X POST http://localhost:8787/v2/projects/$PROJECT_ID/apps/$APP_ID \
@@ -50689,7 +50787,7 @@ curl -s -X POST -H "Authorization: Bearer $SECRET_KEY" \
 ## Deliveries that fail
 1. **Your backend answers something other than 200.** Only 200 counts as delivered. A 201, 204 or redirect is a failure and is retried. Answer 200 as soon as you have stored the event, and do slow work afterwards.
 2. **Your backend is too slow.** RevenueDot waits 60 seconds, then counts the attempt as failed.
-3. **Signature checks reject the request.** Verify `X-RevenueCat-Webhook-Signature` against the raw request body, not re-serialized JSON, with the `whsec_` secret of this webhook. The header is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">`. A new signature is made for every attempt. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md) for verification code.
+3. **Signature checks reject the request.** Verify `X-RevenueDot-Webhook-Signature` (or `X-RevenueCat-Webhook-Signature`, which carries the same value) against the raw request body, not re-serialized JSON, with the `whsec_` secret of this webhook. The header is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">`. A new signature is made for every attempt. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md) for verification code.
 4. **The `Authorization` header does not match.** If you set `authorization_header` on the webhook, RevenueDot sends it exactly as stored. Compare it with what your backend expects.
 5. **The server cannot reach the URL.** A self-hosted container cannot reach `localhost` on your computer. Use `http://host.docker.internal:<port>` on Mac and Windows, and on Linux add `extra_hosts: ["host.docker.internal:host-gateway"]` to the service.
 

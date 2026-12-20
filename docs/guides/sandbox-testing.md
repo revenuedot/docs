@@ -18,14 +18,16 @@ Store test purchases work against RevenueDot the same way they work in productio
 ## StoreKit testing in Xcode
 Purchases made with a StoreKit configuration file in Xcode are signed by Xcode, not Apple, so RevenueDot refuses them unless the app holds Xcode's certificate:
 
-1. In Xcode, open the `.storekit` file and choose **Editor → Save Public Certificate**.
-2. Save the certificate on the app as `xcode_certificate` (PEM or base64 DER), in the dashboard under **More settings → StoreKit testing in Xcode**, or with the API:
+1. Get the certificate that signs your app's test purchases:
+   - **StoreKit 2** (the SDK's default): each simulator signs with its own "StoreKit Testing in Xcode" certificate. It is the root (last) certificate in the `x5c` header of a test transaction's JWS (`Transaction.latest(for:)?.jwsRepresentation`).
+   - **StoreKit 1** (your own `SKPaymentQueue` code, with the SDK set to `purchasesAreCompletedBy: .myApp, storeKitVersion: .storeKit1`): the SDK posts the app receipt, which Xcode signs with its "StoreKit" certificate. In Xcode, open the `.storekit` file and choose **Editor → Save Public Certificate**. That certificate ships inside every copy of Xcode, so anyone with Xcode can sign a receipt for any app: RevenueDot accepts these receipts only when the app also has `allow_xcode_storekit1_receipts` set to `true`. Turn it on only while you test, never on an app that sells.
+2. Save the certificate on the app as `xcode_certificate` (one or more PEM certificates, one after the other, or one base64 DER), in the dashboard under **More settings → StoreKit testing in Xcode**, or with the API:
    ```bash
    curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID" \
      -H "Authorization: Bearer $SECRET_KEY" -H "Content-Type: application/json" \
      -d "$(jq -n --rawfile cert StoreKitTestCertificate.pem '{app_store: {xcode_certificate: $cert}}')"
    ```
-3. Buy in the simulator. RevenueDot trusts the local transactions and does not call Apple for them.
+3. Buy in the simulator. RevenueDot trusts the local transactions, records them as sandbox, and does not call Apple for them.
 
 ## Google Play license testers
 1. In Play Console, add testers under **Setup → License testing**, and publish the app to an internal test track.

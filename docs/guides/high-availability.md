@@ -37,6 +37,7 @@ Webhooks are delivered **at least once**, as with RevenueCat: a replica killed a
 | `REVENUEDOT_BACKGROUND_JOBS` | `on` | `off` keeps a replica to requests only |
 | `REVENUEDOT_TICK_INTERVAL_MS` | `30000` | How often each replica tries to run the background job |
 | `REVENUEDOT_SHUTDOWN_DELAY_MS` | `5000` | After SIGTERM, how long a replica keeps answering while `/readyz` says 503, so the load balancer stops sending it requests |
+| `REVENUEDOT_HEARTBEAT_URL` | unset | A heartbeat monitor's https URL (Better Stack, Healthchecks.io). The replica that runs the background job pings it after each run, or `<url>/fail` after a failed run, so you are alerted when the job stops |
 | `REVENUEDOT_SHUTDOWN_TIMEOUT_MS` | `20000` | Longest wait for requests in flight and a running background job before the replica exits |
 | `DATABASE_POOL_MAX` | `10` | Postgres connections per replica (at least 2). Replicas times this must stay under the database's `max_connections` |
 | `REVENUEDOT_ARCHIVE_DIR` | `.data/archives` | Set `db` (or an S3 bucket with `REVENUEDOT_ARCHIVE_S3_*`): a folder on one replica's disk is gone when that replica is replaced. The chart and both Terraform setups set `db` |

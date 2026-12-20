@@ -83,9 +83,21 @@ What the import does with each notification:
 - While an import runs, a live production notification for a subscriber RevenueDot does not know yet creates them, even with **Track new purchases** off (sandbox ones follow the setting as usual).
 
 What Apple's history leaves out:
-- Yearly subscribers last billed more than 180 days ago who changed nothing since. They come in with their next renewal when **Track new purchases from server-to-server notifications** is on, when the app next posts its receipt, or from a [RevenueCat import](../migrate/README.md).
+- Yearly subscribers last billed more than 180 days ago who changed nothing since. Import them [by transaction id](#older-yearly-subscribers-import-by-transaction-id). Otherwise they come in with their next renewal when **Track new purchases from server-to-server notifications** is on, when the app next posts its receipt, or from a [RevenueCat import](../migrate/README.md).
 - One-time purchases (lifetime unlocks, non-renewing subscriptions) made before the 180 days, which never renew: they come in when the app posts its receipt or restores purchases, or from a RevenueCat import.
 - Sandbox and TestFlight purchases: the import reads production history only, so a sandbox-only app imports nothing.
+
+### Older yearly subscribers: import by transaction id
+No Apple API lists an app's subscribers, so a yearly subscriber last billed more than 180 days ago needs an id from somewhere else: RevenueCat, or your own database. Give RevenueDot any transaction id of each purchase and it reads the purchase from Apple ([Get Transaction History](https://developer.apple.com/documentation/appstoreserverapi/get-transaction-history), [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)) and saves it with Apple's current state on the customer you name, with every earlier sale. History is quiet like the history import (no webhooks or integrations); a period billed in the last 7 days, or a change to a period RevenueDot already has, may still come as a notification, so it is applied as one and announced once. Running it again changes nothing. Needs `revenuedot` 0.3.6 or later.
+
+```bash
+# From a file: CSV columns transaction_id,app_user_id (app_user_id optional), a JSON array, or one id per line
+npx revenuedot import apple --to "$REVENUEDOT_URL" --app "$APP_ID" --transactions ids.csv
+# Straight from RevenueCat: Customers → Active subscribers → Export all, unzip, then (a read-only v2 secret key is enough)
+REVENUECAT_API_KEY=sk_... npx revenuedot import apple --to "$REVENUEDOT_URL" --app "$APP_ID" --rc-project proj... --rc-export active.csv
+```
+
+With `--rc-export`, the CLI looks up each exported customer's App Store purchases that give access now (active, trial, grace period) with RevenueCat's API and imports them on that customer's RevenueCat app user id, so the SDK finds them under the same id. A purchase already in RevenueDot under an anonymous customer no app has used (the history import made it) moves to that id; one a signed-in customer owns stays where it is. The API is `POST /v2/projects/{project_id}/apps/{app_id}/actions/import_apple_transactions` with up to 25 `{ "transaction_id", "app_user_id" }` per call; it answers 409 while a history import of the app runs.
 
 RevenueDot also checks the other way: when a production subscription's period ends and no notification arrives within 30 minutes, it asks Apple for that subscription's state once ([Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)). A renewal found this way is announced as usual.
 
@@ -100,7 +112,8 @@ Set these in the app's `app_store` object with `POST /v2/projects/{project_id}/a
 | `notification_forward_url` | Copies each notification, byte for byte, to another URL, such as RevenueCat's during a [dual run](../migrate/dual-run.md). `null` turns it off |
 | `track_new_purchases` | `true`: apply notifications about purchases RevenueDot has never seen. Useful during a migration |
 | `app_apple_id` | Your app's Apple ID (a number). Production notifications for another app ID are refused |
-| `xcode_certificate` | The StoreKit test certificate exported from Xcode (PEM). Lets RevenueDot accept purchases made with a StoreKit configuration file in the simulator. See [sandbox testing](sandbox-testing.md) |
+| `xcode_certificate` | Xcode's StoreKit test certificates (one or more PEM). Lets RevenueDot accept purchases made with a StoreKit configuration file in the simulator. See [sandbox testing](sandbox-testing.md) |
+| `allow_xcode_storekit1_receipts` | Development only: accept StoreKit 1 test receipts from Xcode. Every copy of Xcode can sign them, so never turn it on for an app that sells |
 | `allow_unsigned_receipts` | Development only: accept StoreKit 1 receipts without the In-App Purchase key |
 | `app_store_connect_api_key`, `_id`, `_issuer`, `app_store_connect_vendor_number` | A separate App Store Connect API key with the App Manager role. Used to [import your products](import-products.md) and to create products in App Store Connect (below) |
 | `shared_secret` | The legacy app-specific shared secret. Stored but not used: RevenueDot does not call Apple's deprecated verifyReceipt endpoint |
