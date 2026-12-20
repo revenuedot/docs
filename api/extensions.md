@@ -13494,6 +13494,7 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `last_forward.at` | integer | no |  |
 | `track_new_purchases` | boolean | no | Apply notifications about purchases this server has never seen. |
 | `allow_unsigned_receipts` | boolean | no | Accept StoreKit 1 receipts without the in-app purchase key. Development only. |
+| `allow_xcode_storekit1_receipts` | boolean | no | Accept StoreKit 1 test receipts from Xcode that verify against a certificate in xcode_certificate. Development only: every copy of Xcode can sign them. |
 | `credentials` | object | yes |  |
 | `credentials.subscription_key` | object | no |  |
 | `credentials.subscription_key.configured` | boolean | no |  |

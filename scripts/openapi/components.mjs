@@ -350,6 +350,7 @@ export const schemas = {
     last_forward: { type: ["object", "null"], properties: { status: int("HTTP status of the forward; 0 means no answer."), at: int() } },
     track_new_purchases: bool("Apply notifications about purchases this server has never seen."),
     allow_unsigned_receipts: bool("Accept StoreKit 1 receipts without the in-app purchase key. Development only."),
+    allow_xcode_storekit1_receipts: bool("Accept StoreKit 1 test receipts from Xcode that verify against a certificate in xcode_certificate. Development only: every copy of Xcode can sign them."),
     credentials: obj({
       subscription_key: obj({ configured: bool(), key_id: nstr(), issuer_id: nstr() }),
       app_store_connect_api_key: obj({ configured: bool(), key_id: nstr(), issuer_id: nstr(), vendor_number: nstr() }),

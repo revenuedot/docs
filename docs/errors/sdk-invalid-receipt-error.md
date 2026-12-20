@@ -27,7 +27,7 @@ The purchases SDK raises invalidReceiptError (code 8) when the backend rejects t
 ## Fix
 
 1. Compare the app's `bundle_id` or `package_name` on the server with the build you test.
-2. For StoreKit testing in Xcode, add the public certificate from your `.storekit` file as the app's `xcode_certificate` credential.
+2. For StoreKit testing in Xcode, save the certificate that signs your test purchases as the app's `xcode_certificate` credential: the x5c root of a test transaction's JWS for StoreKit 2, or the `.storekit` file's public certificate for StoreKit 1 receipts, which also need `allow_xcode_storekit1_receipts`.
 3. Read the server message in the underlying error; the 7103 message names the cause.
 4. Run the credential check on the app page: a wrong App Store key or Google service account is a server setup problem, not a bad receipt.
 

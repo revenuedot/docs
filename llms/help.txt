@@ -762,8 +762,8 @@ Sandbox transactions are signed by Apple, so RevenueDot verifies them like produ
 ## StoreKit testing in Xcode
 Xcode signs local test transactions with its own certificate, not Apple's ([Apple docs](https://developer.apple.com/documentation/xcode/setting-up-storekit-testing-in-xcode)). RevenueDot refuses them with code 7103 until you give it that certificate:
 
-1. Open your `.storekit` configuration file in Xcode and choose **Editor → Save Public Certificate**.
-2. Store the certificate on the app as the `xcode_certificate` credential. PEM text or base64 DER both work:
+1. Get the certificate that signs your test purchases. For StoreKit 2 (the SDK's default) it is the root certificate in the `x5c` header of a test transaction's JWS; each simulator has its own. For StoreKit 1 receipts it is Xcode's "StoreKit" certificate from **Editor → Save Public Certificate** in the `.storekit` editor, and the app also needs `allow_xcode_storekit1_receipts` set to `true`, because every copy of Xcode can sign those receipts ([sandbox testing](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/sandbox-testing.md#storekit-testing-in-xcode)).
+2. Store the certificate on the app as the `xcode_certificate` credential. PEM text (one or more certificates) or base64 DER works:
    ```bash
    CERT=$(base64 < StoreKitTestCertificate.cer | tr -d '\n')
    curl -s -X POST http://localhost:8787/v2/projects/$PROJECT_ID/apps/$APP_ID \
