@@ -2,12 +2,13 @@
 // This file: importing an App Store app's subscribers from Apple's notification history, in the OpenAPI document. A
 // RevenueDot extension.
 // Docs: https://revenuedot.app/docs/guides/app-store#import-subscribers-from-apple   Migrate from RevenueCat: https://revenuedot.app/docs/migrate
-import { SECRET, en, int, listOf, ms, nms, nstr, num, obj, ok, op, param, ref, str, v2Errors } from "./common.mjs";
+import { SECRET, arr, body, bool, en, int, listOf, ms, nms, nstr, num, obj, ok, op, param, ref, str, v2Errors } from "./common.mjs";
 
 const P = "/v2/projects/{project_id}/apps/{app_id}";
 const params = [param("ProjectId"), param("AppId")];
 const SOURCE = "routes/v2/apple-history.ts";
 const GUIDE = "../docs/guides/app-store.md#import-subscribers-from-apple";
+const TX_GUIDE = "../docs/guides/app-store.md#older-yearly-subscribers-import-by-transaction-id";
 const TAG = "Apps";
 
 export const appleHistorySchemas = {
@@ -32,12 +33,37 @@ export const appleHistorySchemas = {
     started_at: nms("The background job first worked on it."),
     finished_at: nms("Done or given up."),
   }, ["object", "id", "app_id", "status", "trigger", "start_date", "end_date", "through", "progress", "pages", "notifications", "known", "created", "skipped", "failed", "last_error", "created_at", "started_at", "finished_at"]),
+  AppleTransactionImportItem: obj({
+    transaction_id: str("The transaction id sent."),
+    status: en(["created", "updated", "unchanged", "not_found", "failed"], "`created`: RevenueDot did not have the purchase. `updated`: it changed (Apple's state, the owner, or a sale added). `not_found`: Apple does not know the id in this environment."),
+    original_transaction_id: nstr("The subscription chain's original transaction id; null for a one-time purchase."),
+    product_identifier: nstr("The product, by Apple's latest transaction."),
+    customer_id: nstr("The customer that owns the purchase now."),
+    app_user_id: nstr("That customer's app user id: the one sent when it is theirs."),
+    expires_at: nms("When access ends: the grace period's end when there is one, else the period's."),
+    active: { type: ["boolean", "null"], description: "Whether the purchase gives access now." },
+    sales_added: int("Earlier periods' sales added to the ledger."),
+    error: nstr("Why it failed or was not found."),
+    retryable: bool("Apple's rate limit or an outage stopped it: send it again later."),
+  }, ["transaction_id", "status", "original_transaction_id", "product_identifier", "customer_id", "app_user_id", "expires_at", "active", "sales_added", "error", "retryable"]),
+  AppleTransactionImport: obj({
+    object: en(["apple_transaction_import"]),
+    app_id: str(),
+    environment: en(["production", "sandbox"]),
+    counts: obj({ created: int(), updated: int(), unchanged: int(), not_found: int(), failed: int() }, ["created", "updated", "unchanged", "not_found", "failed"]),
+    items: arr(ref("AppleTransactionImportItem"), { description: "One per distinct transaction id, in the order sent." }),
+  }, ["object", "app_id", "environment", "counts", "items"]),
 };
 
 const example = (over = {}) => ({
   object: "apple_history_import", id: "ahi_3k9x2m7q1z8w4c5v", app_id: "app1a2b3c4d", status: "running", trigger: "api",
   start_date: 1781482500000, end_date: 1797033600000, through: 1789257600000, progress: 0.5, pages: 640, notifications: 12800,
   known: 9100, created: 3510, skipped: 190, failed: 0, last_error: null, created_at: 1797033600000, started_at: 1797033660000, finished_at: null, ...over,
+});
+
+const txItem = (over = {}) => ({
+  transaction_id: "350001234567891", status: "created", original_transaction_id: "350001112223334", product_identifier: "pro_annual", customer_id: "cus_8f2k3j4h5g6d7s8a",
+  app_user_id: "user_42", expires_at: 1812345600000, active: true, sales_added: 1, error: null, retryable: false, ...over,
 });
 
 export const appleHistoryPaths = {
@@ -68,6 +94,33 @@ The import runs in the background; follow it with \`GET /v2/projects/{project_id
       responses: {
         200: ok("The imports.", listOf(ref("AppleHistoryImport")), { object: "list", items: [example({ status: "done", through: 1797033600000, progress: 1, finished_at: 1797037200000 })], next_page: null, url: "/v2/projects/proj18pzzkao/apps/app1a2b3c4d/apple_history_imports" }),
         ...v2Errors(401, 403, 404),
+      } }),
+  },
+  [`${P}/actions/import_apple_transactions`]: {
+    post: op({ id: "importAppleTransactions", tag: TAG, summary: "Import purchases from Apple by transaction id", security: SECRET, source: SOURCE, scopes: ["project_configuration:apps:read_write"], extension: true,
+      parameters: params,
+      requestBody: body(obj({
+        transactions: arr(obj({
+          transaction_id: str("Any App Store transaction id of the purchase: a subscription's original or latest one, or a one-time purchase's.", { pattern: "^[0-9]{1,30}$" }),
+          app_user_id: nstr("The app user id that owns the purchase, by your records (for example RevenueCat's). Optional."),
+        }, ["transaction_id"]), { minItems: 1, maxItems: 25 }),
+        environment: en(["production", "sandbox"], "Default `production`."),
+      }, ["transactions"]), { transactions: [{ transaction_id: "350001234567891", app_user_id: "user_42" }, { transaction_id: "350009876543210" }] }),
+      description: `
+Reads up to 25 App Store purchases from Apple by transaction id ([Get Transaction History](https://developer.apple.com/documentation/appstoreserverapi/get-transaction-history) and [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)) and saves each with Apple's current state. For subscribers Apple's notification history no longer names, such as yearly subscribers last billed more than 180 days ago. See [the guide](${TX_GUIDE}).
+
+- A subscription chain gets its latest period and renewal state (grace period, billing retry, auto-renew, refund), and each earlier period's sale goes into the ledger once. Only the named purchase is saved, not the customer's other purchases.
+- Quiet, like the history import: no webhook, integration or first-sale email. Events are dated at Apple's dates; sales count as imported history. A chain that has ended gets its expiration, delivered nowhere.
+- The purchase stays with its current owner, unless that is an anonymous customer no app ever used, which is merged into \`app_user_id\`. A purchase RevenueDot does not know is created on \`app_user_id\`, else on the transaction's \`appAccountToken\`, else on a new anonymous customer.
+- Running it again changes nothing.
+
+200 with one result per transaction id. A purchase Apple's rate limit or an outage stopped comes back \`failed\` with \`retryable: true\`. 422 \`unprocessable_entity_error\` when the app has no In-App Purchase key; 400 for an app that is not an App Store app or an id that is not an App Store transaction id; 409 \`resource_locked_error\` (retryable) while an import of Apple's notification history runs for the app.`,
+      responses: {
+        200: ok("The results.", ref("AppleTransactionImport"), {
+          object: "apple_transaction_import", app_id: "app1a2b3c4d", environment: "production", counts: { created: 1, updated: 0, unchanged: 0, not_found: 1, failed: 0 },
+          items: [txItem(), txItem({ transaction_id: "350009876543210", status: "not_found", original_transaction_id: null, product_identifier: null, customer_id: null, app_user_id: null, expires_at: null, active: null, sales_added: 0, error: "The App Store (production) has no transaction 350009876543210." })],
+        }),
+        ...v2Errors(400, 401, 403, 404, 409, 422),
       } }),
   },
 };
