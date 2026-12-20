@@ -93,13 +93,13 @@ A dry run reads the whole RevenueCat project and prints what it would create. It
 
 ## Re-runs keep the catalog you edit in RevenueDot
 The first import makes RevenueDot's catalog match RevenueCat's: products, entitlements and their products, offerings with their metadata, packages and the current offering. From then on the catalog in RevenueDot is yours. Once a project holds an import, a re-run (CLI 0.3.10 and later, also with `--ids` and `--restart`):
-- Adds what is new in RevenueCat: apps, products, entitlements, and offerings with their packages. A new product joins its entitlements, so its buyers get access, and joins an existing package that has no product for its app yet.
+- Adds what is new in RevenueCat: apps, products, entitlements, and new offerings with their packages. A new product joins its entitlements, so its buyers get access, and joins an existing package that has no product for its app yet. A package RevenueCat adds to an offering RevenueDot already has is not added; it shows up in the notes.
 - Changes nothing RevenueDot already has: no renames, positions, metadata, product attachments, archiving or current offering. It sets a current offering only when RevenueDot has none, and it never touches targeting rules.
 - Keeps objects you deleted in RevenueDot deleted, as long as you keep the same state file.
 - Finishes what a run that stopped part-way left half done: the state file lists each object a run creates until its catalog step finishes (an `--ids` run never writes the state file, so it lists nothing).
 - Lists each difference from RevenueCat it kept under Notes in the report, for example `RevenueDot's current offering is yearly_trial, RevenueCat's is regular; kept RevenueDot's.` Run with `--dry-run` to see them without writing anything.
 
-"Holds an import" means RevenueDot has imported customers into the project (`imported_at` in [`GET …/import/status`](#the-server-endpoints-it-calls)) or the state file has finished a catalog. Versions before 0.3.10 reset the catalog to RevenueCat's on every run.
+"Holds an import" means the server recorded an import of customers into the project (`imported_at` in [`GET …/import/status`](#the-server-endpoints-it-calls)) or the state file has finished a catalog. RevenueDot servers from 2026-12-20 on return `imported_at`; older self-hosted servers leave it out, and projects whose only imports ran before 2026-10-04 return null. In those cases only the state file counts, so keep the same state file between runs (a CI job or a second machine without it runs as a first import and resets the catalog to RevenueCat's). Versions before 0.3.10 reset the catalog on every run.
 
 ## Read the report
 ```text
@@ -233,7 +233,7 @@ curl -s "https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/store_cha
 {"object":"list","items":[{"object":"store_chain","id":"sub_7f3k2","store":"app_store","product_identifier":"pro_annual","store_key":"2000000612345678","original_transaction_id":"2000000612345678","store_transaction_id":"2000000712345678","access_ends_at":1798761600000,"customer_id":"cus_a1b2c3","app_user_ids":["$RCAnonymousID:0f1e2d3c4b5a69788796a5b4c3d2e1f0"],"owner_seen_in_app":false}],"next_page":null,"url":"/v2/projects/proj1a2b3c4d/import/store_chains"}
 ```
 
-**`GET /v2/projects/{project_id}/import/status`** counts what is in the project and how many Google Play subscriptions still wait for a purchase token, and says when the first customers were imported (`imported_at`, milliseconds, or null). It needs `customer_information:customers:read`.
+**`GET /v2/projects/{project_id}/import/status`** counts what is in the project and how many Google Play subscriptions still wait for a purchase token, and says when the server first recorded an import of customers into the project (`imported_at`, milliseconds, or null; recorded since 2026-10-04). It needs `customer_information:customers:read`.
 ```bash
 curl -s https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/status -H "Authorization: Bearer $SECRET_KEY"
 ```

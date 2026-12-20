@@ -62,7 +62,7 @@ Customers you imported are already known, so their notifications apply either wa
 Webhook setup, signature checks and retries: [Webhooks](../guides/webhooks.md).
 
 ## Re-import and compare
-Re-run the import while old app versions still call RevenueCat. It is idempotent, so a daily run is safe, and it never undoes a catalog change you made in RevenueDot ([details](importer.md#re-runs-keep-the-catalog-you-edit-in-revenuedot)):
+Re-run the import while old app versions still call RevenueCat. It is idempotent, so a daily run is safe, and it never undoes a catalog change you made in RevenueDot as long as the server returns `imported_at` or you keep the same state file ([details](importer.md#re-runs-keep-the-catalog-you-edit-in-revenuedot)):
 ```bash
 npx revenuedot import --from-revenuecat --rc-project proj... --to https://revenuedot.example.com
 npx revenuedot import verify --rc-project proj... --to https://revenuedot.example.com
