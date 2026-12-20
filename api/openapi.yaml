@@ -43200,6 +43200,122 @@ paths:
       x-scopes:
         - project_configuration:apps:read
       x-revenuedot-extension: true
+  /v2/projects/{project_id}/apps/{app_id}/actions/import_apple_transactions:
+    post:
+      operationId: importAppleTransactions
+      tags:
+        - Apps
+      summary: Import purchases from Apple by transaction id
+      description: |-
+        Reads up to 25 App Store purchases from Apple by transaction id ([Get Transaction History](https://developer.apple.com/documentation/appstoreserverapi/get-transaction-history) and [Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)) and saves each with Apple's current state. For subscribers Apple's notification history no longer names, such as yearly subscribers last billed more than 180 days ago. See [the guide](../docs/guides/app-store.md#older-yearly-subscribers-import-by-transaction-id).
+
+        - A subscription chain gets its latest period and renewal state (grace period, billing retry, auto-renew, refund), and each earlier period's sale goes into the ledger once. Only the named purchase is saved, not the customer's other purchases.
+        - History is quiet, like the history import: no webhook, integration or first-sale email. Events are dated at Apple's dates; sales count as imported history. A chain that has ended gets its expiration, delivered nowhere.
+        - What Apple may still announce is news: a period billed in the last 7 days (Apple's retry window), or a change to the period RevenueDot already has (auto-renew, billing issue, refund), is applied as a notification would be and announced once.
+        - The purchase stays with its current owner, unless that is an anonymous customer no app ever used, which is merged into `app_user_id`. A purchase RevenueDot does not know is created on `app_user_id`, else on the transaction's `appAccountToken`, else on a new anonymous customer.
+        - Running it again changes nothing.
+
+        200 with one result per transaction id. A purchase Apple's rate limit or an outage stopped comes back `failed` with `retryable: true`. 422 `unprocessable_entity_error` when the app has no In-App Purchase key; 400 for an app that is not an App Store app or an id that is not an App Store transaction id; 409 `resource_locked_error` (retryable) while an import of Apple's notification history runs for the app.
+      security:
+        - secretApiKey: []
+        - dashboardSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/AppId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                transactions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      transaction_id:
+                        type: string
+                        description: "Any App Store transaction id of the purchase: a subscription's original or latest one, or a one-time purchase's."
+                        pattern: ^[0-9]{1,30}$
+                      app_user_id:
+                        type:
+                          - string
+                          - "null"
+                        description: The app user id that owns the purchase, by your records (for example RevenueCat's). Optional.
+                    required:
+                      - transaction_id
+                  minItems: 1
+                  maxItems: 25
+                environment:
+                  type: string
+                  enum:
+                    - production
+                    - sandbox
+                  description: Default `production`.
+              required:
+                - transactions
+            example:
+              transactions:
+                - transaction_id: "350001234567891"
+                  app_user_id: user_42
+                - transaction_id: "350009876543210"
+      responses:
+        "200":
+          description: The results.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppleTransactionImport"
+              example:
+                object: apple_transaction_import
+                app_id: app1a2b3c4d
+                environment: production
+                counts:
+                  created: 1
+                  updated: 0
+                  unchanged: 0
+                  not_found: 1
+                  failed: 0
+                items:
+                  - transaction_id: "350001234567891"
+                    status: created
+                    original_transaction_id: "350001112223334"
+                    product_identifier: pro_annual
+                    customer_id: cus_8f2k3j4h5g6d7s8a
+                    app_user_id: user_42
+                    expires_at: 1812345600000
+                    active: true
+                    sales_added: 1
+                    error: null
+                    retryable: false
+                  - transaction_id: "350009876543210"
+                    status: not_found
+                    original_transaction_id: null
+                    product_identifier: null
+                    customer_id: null
+                    app_user_id: null
+                    expires_at: null
+                    active: null
+                    sales_added: 0
+                    error: The App Store (production) has no transaction 350009876543210.
+                    retryable: false
+        "400":
+          $ref: "#/components/responses/V2Error400"
+        "401":
+          $ref: "#/components/responses/V2Error401"
+        "403":
+          $ref: "#/components/responses/V2Error403"
+        "404":
+          $ref: "#/components/responses/V2Error404"
+        "409":
+          $ref: "#/components/responses/V2Error409"
+        "422":
+          $ref: "#/components/responses/V2Error422"
+      x-source: routes/v2/apple-history.ts
+      x-scopes:
+        - project_configuration:apps:read_write
+      x-revenuedot-extension: true
   /v2/projects/{project_id}/actions/transfer_ownership:
     post:
       operationId: transferProjectOwnership
@@ -69637,6 +69753,119 @@ components:
         - created_at
         - started_at
         - finished_at
+    AppleTransactionImportItem:
+      type: object
+      properties:
+        transaction_id:
+          type: string
+          description: The transaction id sent.
+        status:
+          type: string
+          enum:
+            - created
+            - updated
+            - unchanged
+            - not_found
+            - failed
+          description: "`created`: RevenueDot did not have the purchase. `updated`: it changed (Apple's state, the owner, or a sale added). `not_found`: Apple does not know the id in this environment."
+        original_transaction_id:
+          type:
+            - string
+            - "null"
+          description: The subscription chain's original transaction id; null for a one-time purchase.
+        product_identifier:
+          type:
+            - string
+            - "null"
+          description: The product, by Apple's latest transaction.
+        customer_id:
+          type:
+            - string
+            - "null"
+          description: The customer that owns the purchase now.
+        app_user_id:
+          type:
+            - string
+            - "null"
+          description: "That customer's app user id: the one sent when it is theirs."
+        expires_at:
+          type:
+            - integer
+            - "null"
+          format: int64
+          description: "When access ends: the grace period's end when there is one, else the period's. Epoch milliseconds, or null."
+        active:
+          type:
+            - boolean
+            - "null"
+          description: Whether the purchase gives access now.
+        sales_added:
+          type: integer
+          description: Earlier periods' sales added to the ledger.
+        error:
+          type:
+            - string
+            - "null"
+          description: Why it failed or was not found.
+        retryable:
+          type: boolean
+          description: "Apple's rate limit or an outage stopped it: send it again later."
+      required:
+        - transaction_id
+        - status
+        - original_transaction_id
+        - product_identifier
+        - customer_id
+        - app_user_id
+        - expires_at
+        - active
+        - sales_added
+        - error
+        - retryable
+    AppleTransactionImport:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+            - apple_transaction_import
+        app_id:
+          type: string
+        environment:
+          type: string
+          enum:
+            - production
+            - sandbox
+        counts:
+          type: object
+          properties:
+            created:
+              type: integer
+            updated:
+              type: integer
+            unchanged:
+              type: integer
+            not_found:
+              type: integer
+            failed:
+              type: integer
+          required:
+            - created
+            - updated
+            - unchanged
+            - not_found
+            - failed
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppleTransactionImportItem"
+          description: One per distinct transaction id, in the order sent.
+      required:
+        - object
+        - app_id
+        - environment
+        - counts
+        - items
     EnterpriseStatus:
       type: object
       properties:
