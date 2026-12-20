@@ -9200,7 +9200,7 @@ Google subscriptions without `purchase_token` are keyed `needs_token_refresh:<or
 | `customers[].purchases[].country` | string or null | no |  |
 | `emit_events` | boolean | no | Default false. |
 | `resolve_store_ids` | boolean | no | Default true: use the app's store credentials to confirm Apple ids and find Google tokens. |
-| `keep_stored` | boolean | no | Default false. True keeps every subscription and purchase already stored as it is, state and holder, except one held by a customer no app ever used, which moves to the imported customer. New ones import as usual. |
+| `keep_stored` | boolean | no | Default false. True writes only the customer's ids and attributes; a stored subscription or purchase of the customer held by a customer no app ever used merges that customer into the imported one. Nothing else about subscriptions or purchases changes; ones not stored are skipped. |
 
 **Example request**
 
@@ -9275,7 +9275,7 @@ curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/import/apps/$APP_ID/pub
 
 `GET /v2/projects/{project_id}/import/store_chains` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `customer_information:customers:read`
 
-Production App Store and Google Play subscriptions in the project, oldest id first, each with its owner's app user ids. `npx revenuedot import owners` reads it to find each subscription's customer in RevenueCat. Read-only.
+Production App Store and Google Play subscriptions in the project, in id order, each with its owner's app user ids. `npx revenuedot import owners` reads it to find each subscription's customer in RevenueCat. Read-only.
 
 **Path parameters**
 

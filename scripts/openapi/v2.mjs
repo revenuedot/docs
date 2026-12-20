@@ -692,7 +692,7 @@ Google subscriptions without \`purchase_token\` are keyed \`needs_token_refresh:
           }, ["store", "product_identifier", "purchased_at", "store_purchase_identifier"])),
         }, ["id"]), { minItems: 1, maxItems: 100 }),
         emit_events: bool("Default false."), resolve_store_ids: bool("Default true: use the app's store credentials to confirm Apple ids and find Google tokens."),
-        keep_stored: bool("Default false. True keeps every subscription and purchase already stored as it is, state and holder, except one held by a customer no app ever used, which moves to the imported customer. New ones import as usual."),
+        keep_stored: bool("Default false. True writes only the customer's ids and attributes; a stored subscription or purchase of the customer held by a customer no app ever used merges that customer into the imported one. Nothing else about subscriptions or purchases changes; ones not stored are skipped."),
       }, ["customers"]), { customers: [{ id: "imported_1", aliases: ["$RCAnonymousID:0f1e2d"], first_seen_at: 1735689600000, attributes: [{ name: "$email", value: "ana@example.com" }], subscriptions: [{ store: "test_store", app_id: "appvnrm0a5h", product_identifier: "pro_annual", starts_at: 1735689600000, current_period_starts_at: 1767225600000, current_period_ends_at: 1798761600000, status: "active", auto_renewal_status: "will_renew", store_subscription_identifier: "test_1767225600000_imported" }] }] }),
       responses: { 200: ok("A report per customer.", ref("ImportResult"), { object: "import_result", emit_events: false, customers: [{ id: "imported_1", status: "created", subscriptions: 1, purchases: 0, needs_token_refresh: 0, notes: [] }] }), ...v2Errors(400, 401, 403, 404) } }),
   },
@@ -704,7 +704,7 @@ Google subscriptions without \`purchase_token\` are keyed \`needs_token_refresh:
   },
   [`${P}/import/store_chains`]: {
     get: op({ id: "listImportStoreChains", tag: "Migration import", summary: "List store subscriptions with their owners", security: SECRET, source: R.import, extension: true, scopes: ["customer_information:customers:read"],
-      description: "Production App Store and Google Play subscriptions in the project, oldest id first, each with its owner's app user ids. `npx revenuedot import owners` reads it to find each subscription's customer in RevenueCat. Read-only.",
+      description: "Production App Store and Google Play subscriptions in the project, in id order, each with its owner's app user ids. `npx revenuedot import owners` reads it to find each subscription's customer in RevenueCat. Read-only.",
       parameters: [project,
         { name: "access_since", in: "query", required: false, schema: int(), description: "Milliseconds since 1970: only subscriptions whose access runs past this time, or never ends. Default: all." },
         { name: "limit", in: "query", required: false, schema: int(undefined, { minimum: 1, maximum: 1000 }), description: "Default 500, at most 1000." },

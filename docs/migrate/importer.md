@@ -134,9 +134,9 @@ RevenueCat's customer list leaves some customers out, and an [import from Apple]
 
 1. It lists the project's production App Store and Google Play subscriptions with access in the last 35 days (`--since-days`, or `--all`), with each one's customer (`GET /v2/projects/{project_id}/import/store_chains`).
 2. For each, it asks RevenueCat which customer holds it, with [Search subscriptions](https://www.revenuecat.com/docs/api-v2#tag/Subscription/operation/search-subscriptions) by any of its App Store transaction ids or Google Play order ids.
-3. It imports those RevenueCat customers the way `--ids` does: no events, webhooks or integration deliveries. A subscription held by a customer no app ever used moves to RevenueCat's customer, with its app user ids and attributes. A newer attribute value RevenueDot already has stays. The catalog and SDK keys are only read, to match ids: nothing in them changes.
+3. It imports those RevenueCat customers with `keep_stored`: their app user ids and attributes, and no events, webhooks or integration deliveries. A newer attribute value RevenueDot already has stays. The catalog and SDK keys are only read, to match ids: nothing in them changes.
 
-It imports with `keep_stored`: every subscription and purchase RevenueDot already has keeps its state, since RevenueDot may know newer facts than RevenueCat (a refund, auto-renew turned off). Only one held by a customer no app ever used changes hands; one another app user holds (restored or transferred since the switch) stays with them, whether or not it is in the window, so an import never undoes a transfer. The report counts subscriptions held by the same customer in both systems, adopted ones, ones RevenueCat does not know (bought after the switch), and the ones left alone. `--dry-run` prints the report and writes nothing. Running it again changes nothing.
+With `keep_stored`, RevenueDot's own subscriptions and purchases stand as they are, since RevenueDot may know newer facts than RevenueCat (a refund, auto-renew turned off), and none is added. When RevenueDot holds one of the customer's subscriptions or purchases on a customer no app ever used, that customer is merged into RevenueCat's customer, with its rows, revenue and history. One another app user holds (restored or transferred since the switch) stays with them, whether or not it is in the window, so an import never undoes a transfer. The report counts subscriptions held by the same customer in both systems, adopted ones, ones RevenueCat does not know (bought after the switch), and the ones left alone. `--dry-run` prints the report and writes nothing. Running it again changes nothing.
 
 ## Print the cutover plan
 ```bash
@@ -201,7 +201,7 @@ curl -s -X POST https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/cu
 - Subscriptions are keyed the way the stores report them: App Store by `original_transaction_id`, Google Play by `purchase_token` (send it when you have it), others by `store_subscription_identifier`.
 - `emit_events` (default `false`): `true` records lifecycle events and queues webhooks as if the purchases just happened.
 - `resolve_store_ids` (default `true`): use the app's store credentials, when set, to confirm Apple original transaction ids and look up Google purchase tokens.
-- `keep_stored` (default `false`): normally the import writes the source's state of each subscription and purchase, and moves one another customer holds to the imported customer. With `true`, every subscription and purchase already stored keeps its state and holder, except one held by a customer no app ever used (seen by no SDK, with only anonymous app user ids), which moves to the imported customer with its revenue rows. New ones import as usual. `import owners` sets it.
+- `keep_stored` (default `false`): normally the import writes the source's state of each subscription and purchase, and moves one another customer holds to the imported customer. With `true` it writes only the customer's ids and attributes. When one of the customer's subscriptions or purchases is stored here on a customer no app ever used (seen by no SDK, with only anonymous app user ids), that customer is merged into the imported one, with its rows, revenue and history. Nothing else about subscriptions or purchases changes, and ones not stored here are skipped. `import owners` sets it.
 - Each customer's `status` is `created`, `updated` or `merged`. Customers that share an alias with an existing customer merge into one.
 - Subscriptions that already ended import as expired, so the expiration job sends nothing for old history.
 
@@ -215,7 +215,7 @@ curl -s -X POST https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/ap
 {"object":"public_api_key","id":"pk_app1a2b3c4d","key":"appl_AbCdEfGhIjKlMnOp","environment":"production","app_id":"app1a2b3c4d","created_at":1790798214712}
 ```
 
-**`GET /v2/projects/{project_id}/import/store_chains`** lists the project's production App Store and Google Play subscriptions, oldest id first, each with its customer's app user ids and `owner_seen_in_app` (false for a customer no app has used, such as one an Apple history import made). `access_since` (milliseconds) keeps those with access since then; pages of up to 1,000 with `limit` and `starting_after`. It needs `customer_information:customers:read`.
+**`GET /v2/projects/{project_id}/import/store_chains`** lists the project's production App Store and Google Play subscriptions in id order, each with its customer's app user ids and `owner_seen_in_app` (false for a customer no app has used, such as one an Apple history import made). `access_since` (milliseconds) keeps those with access since then; pages of up to 1,000 with `limit` and `starting_after`. It needs `customer_information:customers:read`.
 ```bash
 curl -s "https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/store_chains?access_since=1790000000000" -H "Authorization: Bearer $SECRET_KEY"
 ```
