@@ -181,6 +181,7 @@ export const schemas = {
   PublicApiKey: obj({
     object: { type: "string", const: "public_api_key" }, id: str(), key: str("The key the SDK sends (appl_, goog_, test_ ...)."),
     environment: en(["production", "sandbox"]), app_id: str(), created_at: ms("Creation time."),
+    legacy: { type: "boolean", description: "RevenueDot extension: an earlier key that still works for builds that ship it." },
   }, ["object", "id", "key", "environment", "app_id", "created_at"]),
   Product: obj({
     object: { type: "string", const: "product" }, id: str("Product id (prod...)."),

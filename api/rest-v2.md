@@ -13,10 +13,10 @@ RevenueDot-only endpoints are on [Extensions](extensions.md).
 
 Base URL: your server, for example `http://localhost:8787` or `https://revenuedot.example.com`. The examples read `REVENUEDOT_URL`, `PUBLIC_KEY`, `SECRET_KEY` and `PROJECT_ID` from your shell.
 
-## Operations on this page (183)
+## Operations on this page (184)
 
 - **Projects**: [List projects](#list-projects), [Create a project](#create-a-project)
-- **Apps**: [List apps](#list-apps), [Create an app](#create-an-app), [Get an app](#get-an-app), [Update an app and its store credentials](#update-an-app-and-its-store-credentials), [Delete an app](#delete-an-app), [Get an app's public SDK key](#get-an-apps-public-sdk-key), [Get a StoreKit configuration file](#get-a-storekit-configuration-file), [Issue a subscriber access token](#issue-a-subscriber-access-token), [List the products in the app's store](#list-the-products-in-the-apps-store), [Import products from the app's store](#import-products-from-the-apps-store), [Import subscribers from Apple](#import-subscribers-from-apple), [List imports from Apple](#list-imports-from-apple)
+- **Apps**: [List apps](#list-apps), [Create an app](#create-an-app), [Get an app](#get-an-app), [Update an app and its store credentials](#update-an-app-and-its-store-credentials), [Delete an app](#delete-an-app), [Get an app's public SDK keys](#get-an-apps-public-sdk-keys), [Issue a new public SDK key](#issue-a-new-public-sdk-key), [Get a StoreKit configuration file](#get-a-storekit-configuration-file), [Issue a subscriber access token](#issue-a-subscriber-access-token), [List the products in the app's store](#list-the-products-in-the-apps-store), [Import products from the app's store](#import-products-from-the-apps-store), [Import subscribers from Apple](#import-subscribers-from-apple), [List imports from Apple](#list-imports-from-apple)
 - **Products**: [List products](#list-products), [Create a product](#create-a-product), [Get a product](#get-a-product), [Update a product](#update-a-product), [Delete a product](#delete-a-product), [List a product's prices](#list-a-products-prices), [List a product's prices (old path)](#list-a-products-prices-old-path), [Add Test Store prices](#add-test-store-prices), [Change a Test Store price](#change-a-test-store-price), [Remove a Test Store price](#remove-a-test-store-price), [Archive a product](#archive-a-product), [Unarchive a product](#unarchive-a-product), [Create the product in its store](#create-the-product-in-its-store)
 - **Entitlements**: [List entitlements](#list-entitlements), [Create an entitlement](#create-an-entitlement), [Get an entitlement](#get-an-entitlement), [Rename an entitlement](#rename-an-entitlement), [Delete an entitlement](#delete-an-entitlement), [Archive an entitlement](#archive-an-entitlement), [Unarchive an entitlement](#unarchive-an-entitlement), [List an entitlement's products](#list-an-entitlements-products), [Attach products to an entitlement](#attach-products-to-an-entitlement), [Detach products from an entitlement](#detach-products-from-an-entitlement)
 - **Offerings**: [List offerings](#list-offerings), [Create an offering](#create-an-offering), [Get an offering](#get-an-offering), [Update an offering or make it current](#update-an-offering-or-make-it-current), [Delete an offering](#delete-an-offering), [Duplicate an offering](#duplicate-an-offering), [Archive an offering](#archive-an-offering), [Unarchive an offering](#unarchive-an-offering)
@@ -295,9 +295,11 @@ Example 200 response:
 }
 ```
 
-### Get an app's public SDK key
+### Get an app's public SDK keys
 
 `GET /v2/projects/{project_id}/apps/{app_id}/public_api_keys` · Auth: secret key or dashboard session · Permissions: `project_configuration:apps:read`
+
+The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`, id `pk_<app>_<last 8 characters of the key>`): earlier keys that still work for builds that ship them. Most apps have one key.
 
 **Path parameters**
 
@@ -314,7 +316,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/public_api_keys" -
 
 **Responses**
 
-- **200**: One key. Returns a list of [PublicApiKey](#publicapikey).
+- **200**: The current key, then any legacy keys. Returns a list of [PublicApiKey](#publicapikey).
 - **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
 - **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
 - **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
@@ -331,11 +333,53 @@ Example 200 response:
       "key": "test_ea5120a23e7b9626f8eff225a627762c",
       "environment": "sandbox",
       "app_id": "appvnrm0a5h",
-      "created_at": 1790800900758
+      "created_at": 1790800900758,
+      "legacy": false
     }
   ],
   "next_page": null,
   "url": "/v2/projects/proj18pzzkao/apps/appvnrm0a5h/public_api_keys"
+}
+```
+
+### Issue a new public SDK key
+
+`POST /v2/projects/{project_id}/apps/{app_id}/public_api_keys` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
+
+Gives the app a new public SDK key for the builds you ship next. The key it replaces keeps working as a legacy key, so app versions already in users' hands keep their purchases. Use it after the importer kept a RevenueCat key, so new builds carry a RevenueDot key. An app keeps its 20 newest legacy keys.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+
+**Example request**
+
+```bash
+curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/public_api_keys" -H "Authorization: Bearer $SECRET_KEY"
+```
+
+**Responses**
+
+- **201**: The new key. Returns [PublicApiKey](#publicapikey).
+- **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
+- **409**: It already exists, or it conflicts with another object. Returns [V2Error](#v2error).
+
+Example 201 response:
+
+```json
+{
+  "object": "public_api_key",
+  "id": "pk_appvnrm0a5h",
+  "key": "appl_3f9c2b7e41d84a06b5e1c9d27a8f4e10",
+  "environment": "production",
+  "app_id": "appvnrm0a5h",
+  "created_at": 1790800900758,
+  "legacy": false
 }
 ```
 
@@ -7723,6 +7767,7 @@ Counts and totals carry only `value`. The control has no `lift` or `chance_to_be
 | `environment` | `production`, `sandbox` | yes |  |
 | `app_id` | string | yes |  |
 | `created_at` | integer | yes | Creation time. Epoch milliseconds. |
+| `legacy` | boolean | no | RevenueDot extension: an earlier key that still works for builds that ship it. |
 
 ### Purchase
 
