@@ -691,7 +691,7 @@ Google subscriptions without \`purchase_token\` are keyed \`needs_token_refresh:
             transactions: arr(obj({ id: str(), purchased_at: int(), expires_at: { type: ["integer", "null"] }, revenue_usd: { type: ["number", "null"] }, price: { type: ["object", "null"] } }, ["id", "purchased_at"])),
           }, ["store", "product_identifier", "starts_at", "current_period_starts_at", "status", "store_subscription_identifier"])),
           purchases: arr(obj({
-            source_id: str(), app_id: nstr(), store: str(), product_identifier: str(), environment: en(["production", "sandbox"]), purchased_at: int(), store_purchase_identifier: str(),
+            source_id: str(), app_id: nstr(), store: str(), product_identifier: str(), environment: en(["production", "sandbox"]), purchased_at: int(), store_purchase_identifier: str(), ownership: en(["purchased", "family_shared"], "Default `purchased`. `family_shared` books the purchase as a $0 sale."),
             status: en(["owned", "refunded"]), refunded_at: { type: ["integer", "null"] }, consumable: bool(), price: { type: ["object", "null"] }, revenue_usd: { type: ["number", "null"] }, country: nstr(),
           }, ["store", "product_identifier", "purchased_at", "store_purchase_identifier"])),
         }, ["id"]), { minItems: 1, maxItems: 100 }),
