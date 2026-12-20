@@ -134,7 +134,7 @@ Yes. The importer can copy your existing public app keys, so apps already in you
 That is the design goal. Import customers and their current access, forward store notifications so RevenueCat and RevenueDot both stay current, compare them, then ship an app update with the proxy URL. See [Migrate from RevenueCat](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/README.md). The importer is not on npm yet; run it from source.
 
 ## Do webhooks look the same as RevenueCat's?
-Yes, same body shape and the same `X-RevenueCat-Webhook-Signature` style of header, with the same retry schedule of about 2.5, 5, 10, 20 and 40 minutes ([RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks)). Some event types are accepted in filters but never sent yet. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
+Yes, same body shape and an HMAC signature header (`X-RevenueDot-Webhook-Signature`, also sent as `X-RevenueCat-Webhook-Signature`), with the same retry schedule of about 2.5, 5, 10, 20 and 40 minutes ([RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks)). Some event types are accepted in filters but never sent yet. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md).
 
 ## Does it have a dashboard?
 Yes. On RevenueDot Cloud it is at [app.revenuedot.app/login](https://app.revenuedot.app/login). It has overview metrics, customers, catalog, webhooks, API keys and setup health.
@@ -824,7 +824,7 @@ curl -s -X POST -H "Authorization: Bearer $SECRET_KEY" \
 ## Deliveries that fail
 1. **Your backend answers something other than 200.** Only 200 counts as delivered. A 201, 204 or redirect is a failure and is retried. Answer 200 as soon as you have stored the event, and do slow work afterwards.
 2. **Your backend is too slow.** RevenueDot waits 60 seconds, then counts the attempt as failed.
-3. **Signature checks reject the request.** Verify `X-RevenueCat-Webhook-Signature` against the raw request body, not re-serialized JSON, with the `whsec_` secret of this webhook. The header is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">`. A new signature is made for every attempt. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md) for verification code.
+3. **Signature checks reject the request.** Verify `X-RevenueDot-Webhook-Signature` (or `X-RevenueCat-Webhook-Signature`, which carries the same value) against the raw request body, not re-serialized JSON, with the `whsec_` secret of this webhook. The header is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">`. A new signature is made for every attempt. See [Webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md) for verification code.
 4. **The `Authorization` header does not match.** If you set `authorization_header` on the webhook, RevenueDot sends it exactly as stored. Compare it with what your backend expects.
 5. **The server cannot reach the URL.** A self-hosted container cannot reach `localhost` on your computer. Use `http://host.docker.internal:<port>` on Mac and Windows, and on Linux add `extra_hosts: ["host.docker.internal:host-gateway"]` to the service.
 

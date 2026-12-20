@@ -32,7 +32,7 @@ curl -s -X POST -H "Authorization: Bearer $SECRET_KEY" \
 ## Deliveries that fail
 1. **Your backend answers something other than 200.** Only 200 counts as delivered. A 201, 204 or redirect is a failure and is retried. Answer 200 as soon as you have stored the event, and do slow work afterwards.
 2. **Your backend is too slow.** RevenueDot waits 60 seconds, then counts the attempt as failed.
-3. **Signature checks reject the request.** Verify `X-RevenueCat-Webhook-Signature` against the raw request body, not re-serialized JSON, with the `whsec_` secret of this webhook. The header is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">`. A new signature is made for every attempt. See [Webhooks](../guides/webhooks.md) for verification code.
+3. **Signature checks reject the request.** Verify `X-RevenueDot-Webhook-Signature` (or `X-RevenueCat-Webhook-Signature`, which carries the same value) against the raw request body, not re-serialized JSON, with the `whsec_` secret of this webhook. The header is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">`. A new signature is made for every attempt. See [Webhooks](../guides/webhooks.md) for verification code.
 4. **The `Authorization` header does not match.** If you set `authorization_header` on the webhook, RevenueDot sends it exactly as stored. Compare it with what your backend expects.
 5. **The server cannot reach the URL.** A self-hosted container cannot reach `localhost` on your computer. Use `http://host.docker.internal:<port>` on Mac and Windows, and on Linux add `extra_hosts: ["host.docker.internal:host-gateway"]` to the service.
 

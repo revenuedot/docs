@@ -351,7 +351,7 @@ Answers 400 when a \`source_package_id\` is not a package of this offering or re
   [`${P}/integrations/webhooks`]: {
     get: op({ id: "listWebhooks", tag: "Webhook integrations", summary: "List webhooks", security: SECRET, source: R.integrations, scopes: ["project_configuration:integrations:read"], parameters: [project, ...page], responses: { 200: list(ref("WebhookIntegration")), ...E(404) } }),
     post: op({ id: "createWebhook", tag: "Webhook integrations", summary: "Create a webhook", security: SECRET, source: R.integrations, scopes: ["project_configuration:integrations:read_write"], parameters: [project],
-      description: "The answer includes `signing_secret` (whsec_...) once. Store it: it verifies the `X-RevenueCat-Webhook-Signature` header. See [Webhooks](../docs/guides/webhooks.md).",
+      description: "The answer includes `signing_secret` (whsec_...) once. Store it: it verifies the `X-RevenueDot-Webhook-Signature` header (also sent as `X-RevenueCat-Webhook-Signature`). See [Webhooks](../docs/guides/webhooks.md).",
       requestBody: body(obj({
         name: str(undefined, { maxLength: 255 }), url: str("http(s) URL.", { format: "uri" }), authorization_header: nstr("Sent as the Authorization header."),
         environment: { type: ["string", "null"], enum: ["production", "sandbox", null], description: "Null or absent: both." },
@@ -583,7 +583,7 @@ Bodies can hold customer data, so this needs \`read_write\` (Admins and Develope
         next_attempt_at: nms("Next try while pending."), response_status: nint(), response_ms: nint(), last_error: nstr(), created_at: ms("Queued."),
         request: obj({ method: str(), url: str(), headers: arr(obj({ name: str(), value: str() }, ["name", "value"])), body: str("The exact JSON body sent.") }, ["method", "url", "headers", "body"]),
         curl: str("A cURL command that repeats the request, credentials left as placeholders."),
-        attempt_log: arr(obj({ attempted_at: ms("When it was sent."), response_status: nint(), response_ms: nint(), error: nstr(), response_body: nstr("First 4,096 characters, secrets replaced."), signature: nstr("X-RevenueCat-Webhook-Signature of this attempt.") }, ["attempted_at", "response_status", "response_ms", "error", "response_body"])),
+        attempt_log: arr(obj({ attempted_at: ms("When it was sent."), response_status: nint(), response_ms: nint(), error: nstr(), response_body: nstr("First 4,096 characters, secrets replaced."), signature: nstr("X-RevenueDot-Webhook-Signature of this attempt (also sent as X-RevenueCat-Webhook-Signature).") }, ["attempted_at", "response_status", "response_ms", "error", "response_body"])),
         attempt_log_kept_days: int("How long attempt details are kept."),
       }, ["object", "id", "status", "attempts", "request", "curl", "attempt_log", "attempt_log_kept_days"])), ...v2Errors(401, 403, 404) } }),
   },

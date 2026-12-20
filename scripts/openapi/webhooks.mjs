@@ -88,7 +88,8 @@ const EVENTS = [
 export const NOT_SENT = ["TEMPORARY_ENTITLEMENT_GRANT", "INVOICE_ISSUANCE"];
 
 const headers = {
-  "X-RevenueCat-Webhook-Signature": { required: true, schema: str(), description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt.", example: "t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99" },
+  "X-RevenueDot-Webhook-Signature": { required: true, schema: str(), description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt.", example: "t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99" },
+  "X-RevenueCat-Webhook-Signature": { required: true, schema: str(), description: "The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.", example: "t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99" },
   Authorization: { required: false, schema: str(), description: "The webhook's `authorization_header`, verbatim, when you set one." },
 };
 
