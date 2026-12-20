@@ -104,6 +104,7 @@ You need:
 | `revenuedot import --from-revenuecat` | Imports the catalog, then customers page by page | `--rc-project`, `--to`; asks for both keys |
 | `revenuedot import verify` | Compares every customer's active entitlements between RevenueCat and RevenueDot | `--rc-project`, `--to`; asks for both keys |
 | `revenuedot import plan` | Prints the cutover steps with your app ids and URLs filled in | `--to` (`--rc-project` optional); asks for the RevenueDot key |
+| `revenuedot import owners` | Finds the RevenueCat customer behind each App Store and Google Play subscription RevenueDot holds, then imports those customers | `--rc-project`, `--to`; asks for both keys |
 
 ## Flags
 | Flag | Meaning | Default |
@@ -120,6 +121,8 @@ You need:
 | `--google-tokens <csv>` | Google Play purchase tokens you already have | none |
 | `--no-public-keys` | Keep RevenueDot's own SDK keys instead of copying RevenueCat's | off (keys are copied) |
 | `--emit-events` | Record lifecycle events and send webhooks for imported purchases | off |
+| `--since-days <n>` | `import owners`: only subscriptions with access in the last n days | 35 |
+| `--all` | `import owners`: every subscription, however long ago it ended | off |
 | `--json` | Print the report as JSON | off |
 | `-h`, `--help` | Show help | |
 
@@ -189,6 +192,19 @@ npx revenuedot import verify --rc-project proj... --to https://revenuedot.exampl
 ```
 For every customer it compares the active entitlements (by identifier), their expiry dates, and how many subscriptions give access. It prints totals for customers, active subscriptions and active entitlements on both sides, then each difference, and exits with `1` when there is one. Purchases made since the last import show up as differences: run the import again, then verify again. `--limit` and `--concurrency` work here too.
 
+## Bring over the customer behind each store subscription
+```bash
+npx revenuedot import owners --rc-project proj... --to https://revenuedot.example.com --dry-run
+npx revenuedot import owners --rc-project proj... --to https://revenuedot.example.com
+```
+RevenueCat's customer list leaves some customers out, and an [import from Apple](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md) creates subscribers RevenueDot never saw in an app, on a new anonymous id. Their subscriptions are complete, but their customers lack the app user id and the attributes integrations match on, such as `$firebaseAppInstanceId` for Google Analytics, `$idfa` and `$fbAnonId` for Meta, and `$email`. `import owners` closes that gap:
+
+1. It lists the project's production App Store and Google Play subscriptions with access in the last 35 days (`--since-days`, or `--all`), with each one's customer (`GET /v2/projects/{project_id}/import/store_chains`).
+2. For each, it asks RevenueCat which customer holds it, with [Search subscriptions](https://www.revenuecat.com/docs/api-v2#tag/Subscription/operation/search-subscriptions) by any of its App Store transaction ids or Google Play order ids.
+3. It imports those RevenueCat customers the way `--ids` does: no events, webhooks or integration deliveries. A subscription held by a customer no app ever used moves to RevenueCat's customer, with its app user ids and attributes. A newer attribute value RevenueDot already has stays.
+
+A subscription RevenueDot holds on another customer an app has used (one restored or transferred since) is left alone, and so is every subscription of that RevenueCat customer, so an import never undoes a transfer. The report counts subscriptions held by the same customer in both systems, adopted ones, ones RevenueCat does not know (bought after the switch), and the ones left alone. `--dry-run` prints the report and writes nothing. Running it again changes nothing.
+
 ## Print the cutover plan
 ```bash
 npx revenuedot import plan --to https://revenuedot.example.com --rc-project proj...
@@ -220,7 +236,7 @@ abcdefghijk.AO-J1Oz...,GPA.3312-8841-2231-55120
 ```
 
 ## The server endpoints it calls
-The importer writes through three RevenueDot endpoints. They are RevenueDot extensions, not part of RevenueCat's API. You can call them yourself, for example to import from your own database. All take a secret key.
+The importer writes through three RevenueDot endpoints and reads one more. They are RevenueDot extensions, not part of RevenueCat's API. You can call them yourself, for example to import from your own database. All take a secret key.
 
 **`POST /v2/projects/{project_id}/import/customers`** takes up to 100 customers per call. It needs the `customer_information:customers:read_write` permission.
 ```bash
@@ -263,6 +279,14 @@ curl -s -X POST https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/ap
 ```
 ```json
 {"object":"public_api_key","id":"pk_app1a2b3c4d","key":"appl_AbCdEfGhIjKlMnOp","environment":"production","app_id":"app1a2b3c4d","created_at":1790798214712}
+```
+
+**`GET /v2/projects/{project_id}/import/store_chains`** lists the project's production App Store and Google Play subscriptions, oldest id first, each with its customer's app user ids and `owner_seen_in_app` (false for a customer no app has used, such as one an Apple history import made). `access_since` (milliseconds) keeps those with access since then; pages of up to 1,000 with `limit` and `starting_after`. It needs `customer_information:customers:read`.
+```bash
+curl -s "https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/store_chains?access_since=1790000000000" -H "Authorization: Bearer $SECRET_KEY"
+```
+```json
+{"object":"list","items":[{"object":"store_chain","id":"sub_7f3k2","store":"app_store","product_identifier":"pro_annual","store_key":"2000000612345678","original_transaction_id":"2000000612345678","store_transaction_id":"2000000712345678","access_ends_at":1798761600000,"customer_id":"cus_a1b2c3","app_user_ids":["$RCAnonymousID:0f1e2d3c4b5a69788796a5b4c3d2e1f0"],"owner_seen_in_app":false}],"next_page":null}
 ```
 
 **`GET /v2/projects/{project_id}/import/status`** counts what is in the project and how many Google Play subscriptions still wait for a purchase token. It needs `customer_information:customers:read`.

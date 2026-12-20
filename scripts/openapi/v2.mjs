@@ -701,6 +701,20 @@ Google subscriptions without \`purchase_token\` are keyed \`needs_token_refresh:
       requestBody: body(obj({ public_key: str(undefined, { minLength: 4, maxLength: 255 }) }, ["public_key"]), { public_key: "appl_AbCdEfGhIjKlMnOpQrStUvWxYz" }),
       responses: { 200: ok("The key.", ref("PublicApiKey")), ...v2Errors(400, 401, 403, 404, 409) } }),
   },
+  [`${P}/import/store_chains`]: {
+    get: op({ id: "listImportStoreChains", tag: "Migration import", summary: "List store subscriptions with their owners", security: SECRET, source: R.import, extension: true, scopes: ["customer_information:customers:read"],
+      description: "Production App Store and Google Play subscriptions in the project, oldest id first, each with its owner's app user ids. `npx revenuedot import owners` reads it to find each subscription's customer in RevenueCat. Read-only.",
+      parameters: [project,
+        { name: "access_since", in: "query", required: false, schema: int(), description: "Milliseconds since 1970: only subscriptions whose access runs past this time, or never ends. Default: all." },
+        { name: "limit", in: "query", required: false, schema: int(undefined, { minimum: 1, maximum: 1000 }), description: "Default 500, at most 1000." },
+        param("StartingAfter")],
+      responses: { 200: list(obj({
+        object: str(undefined, { const: "store_chain" }), id: str(), store: en(["app_store", "mac_app_store", "play_store"]), product_identifier: str(),
+        store_key: str("App Store: the original transaction id. Google Play: the purchase token."), original_transaction_id: nstr(), store_transaction_id: nstr(),
+        access_ends_at: { type: ["integer", "null"], description: "When access ends (the grace period end when later), or null for none." },
+        customer_id: str(), app_user_ids: arr(str()), owner_seen_in_app: bool("False for a customer no app has ever used, such as one an Apple history import made."),
+      }), "A page of store subscriptions.", { object: "list", items: [{ object: "store_chain", id: "sub_7f3k2", store: "app_store", product_identifier: "pro_annual", store_key: "2000000612345678", original_transaction_id: "2000000612345678", store_transaction_id: "2000000712345678", access_ends_at: 1798761600000, customer_id: "cus_a1b2c3", app_user_ids: ["$RCAnonymousID:0f1e2d3c4b5a69788796a5b4c3d2e1f0"], owner_seen_in_app: false }], next_page: null }), ...E(400, 404) } }),
+  },
   [`${P}/import/status`]: {
     get: op({ id: "getImportStatus", tag: "Migration import", summary: "What still needs attention after an import", security: SECRET, source: R.import, extension: true, scopes: ["customer_information:customers:read"], parameters: [project],
       responses: { 200: ok("Counts.", ref("ImportStatus"), { object: "import_status", customers: 13, subscriptions: 10, needs_token_refresh: 0, needs_token_refresh_by_app: {} }), ...E(404) } }),
