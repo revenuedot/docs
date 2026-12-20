@@ -593,7 +593,7 @@ Example 200 response:
   "app_id": "app1a2b3c4d",
   "status": "running",
   "trigger": "api",
-  "start_date": 1781481600000,
+  "start_date": 1781482500000,
   "end_date": 1797033600000,
   "through": 1789257600000,
   "progress": 0.5,
@@ -649,7 +649,7 @@ Example 200 response:
       "app_id": "app1a2b3c4d",
       "status": "done",
       "trigger": "api",
-      "start_date": 1781481600000,
+      "start_date": 1781482500000,
       "end_date": 1797033600000,
       "through": 1797033600000,
       "progress": 1,
@@ -7273,7 +7273,7 @@ Only the object for the app's own `type` is present. Store secrets are never ret
 | `app_id` | string | yes |  |
 | `status` | `queued`, `running`, `done`, `failed` | yes | `running`: the background job is working on it, a page of 20 notifications at a time. `failed`: given up (see `last_error`); start another to carry on. |
 | `trigger` | `key_saved`, `dashboard`, `api` | yes | `key_saved`: the app's first In-App Purchase key was saved. |
-| `start_date` | integer | yes | The start of the window asked of Apple: 180 days before the import was queued. Epoch milliseconds. |
+| `start_date` | integer | yes | The start of the window asked of Apple: 180 days (less 15 minutes, so the first request is inside Apple's limit) before the import was queued. Epoch milliseconds. |
 | `end_date` | integer | yes | The end of the window: when the import was queued. Later notifications arrive as usual. Epoch milliseconds. |
 | `through` | integer or null | yes | Apple's signed date of the last notification applied, in milliseconds. Null before the first page. |
 | `progress` | number | yes | The share of the window behind `through`, 0 to 1. |

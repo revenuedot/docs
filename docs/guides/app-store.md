@@ -63,15 +63,15 @@ How RevenueDot answers Apple:
 Check the status any time: `GET /v2/projects/{project_id}/setup_health` lists each app's `notification_status` (`ready`, `failing`, `received` or `waiting`) and the last error. See [store notifications not arriving](../help/store-notifications-not-arriving.md).
 
 ## Import subscribers from Apple
-Apple keeps the last 180 days of App Store Server Notifications for each app. RevenueDot can replay them, so every subscriber who bought, renewed, cancelled or had a billing problem in that time exists in RevenueDot with Apple's state, including people who subscribed before you switched and have not opened the app since. Nothing else is needed: no RevenueCat import, no app update.
+Apple keeps the last 180 days of App Store Server Notifications for each app ([Get Notification History](https://developer.apple.com/documentation/appstoreserverapi/get-notification-history)). RevenueDot can replay them, so every subscriber who bought, renewed, cancelled or had a billing problem in that time exists in RevenueDot with Apple's state, including people who subscribed before you switched and have not opened the app since. Nothing else is needed: no RevenueCat import, no app update.
 
 - It starts by itself the first time you save the app's In-App Purchase key.
-- Start it again from the app page (**Import subscribers from Apple** → **Import last 180 days**), with the CLI, or with the API:
+- Start it again from the app page (**Import subscribers from Apple** → **Import last 180 days**, or **Import again** after the first), with the CLI (`revenuedot` 0.3.5 or later), or with the API:
   ```bash
   npx revenuedot import apple --to "$REVENUEDOT_URL" --wait
   curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/actions/import_apple_history" -H "Authorization: Bearer $SECRET_KEY"
   ```
-- Follow it with `GET /v2/projects/{project_id}/apps/{app_id}/apple_history_imports` (`status`, `progress`, `created`). It works in the background, 20 notifications a page, for 40 seconds of every minute.
+- Follow it with `GET /v2/projects/{project_id}/apps/{app_id}/apple_history_imports` (`status`, `progress`, `created`). It works in the background, 20 notifications a page; the server works on open imports for up to 40 seconds of every minute.
 
 What the import does with each notification:
 - A purchase RevenueDot does not know is added, on an anonymous customer, or on the customer the purchase's [`appAccountToken`](https://developer.apple.com/documentation/storekit/product/purchaseoption/appaccounttoken(_:)) names. When the app next opens, the SDK's receipt sync moves it to the signed-in user.
@@ -80,9 +80,12 @@ What the import does with each notification:
 - A notification older than the state RevenueDot already has never replaces it, so the import never rolls back a newer renewal or cancellation, and running it again changes nothing.
 - Refund requests (`CONSUMPTION_REQUEST`) in the history are not answered again.
 - A notification Apple is still retrying (it never reached your server) is news, not history: it is applied as if it had just arrived and announced as usual.
-- While an import runs, a live notification for a subscriber RevenueDot does not know yet creates them, even with **Track new purchases** off.
+- While an import runs, a live production notification for a subscriber RevenueDot does not know yet creates them, even with **Track new purchases** off (sandbox ones follow the setting as usual).
 
-Apple's history leaves out one group: yearly subscribers last billed more than 180 days ago who changed nothing since. They come in with their next renewal, when the app next posts its receipt, or from a [RevenueCat import](../migrate/README.md).
+What Apple's history leaves out:
+- Yearly subscribers last billed more than 180 days ago who changed nothing since. They come in with their next renewal, when the app next posts its receipt, or from a [RevenueCat import](../migrate/README.md).
+- One-time purchases (lifetime unlocks, non-renewing subscriptions) made before the 180 days, which never renew: they come in when the app posts its receipt or restores purchases, or from a RevenueCat import.
+- Sandbox and TestFlight purchases: the import reads production history only, so a sandbox-only app imports nothing.
 
 RevenueDot also checks the other way: when a production subscription's period ends and no notification arrives within 30 minutes, it asks Apple for that subscription's state once ([Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)). A renewal found this way is announced as usual.
 

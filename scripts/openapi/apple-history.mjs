@@ -17,7 +17,7 @@ export const appleHistorySchemas = {
     app_id: str(),
     status: en(["queued", "running", "done", "failed"], "`running`: the background job is working on it, a page of 20 notifications at a time. `failed`: given up (see `last_error`); start another to carry on."),
     trigger: en(["key_saved", "dashboard", "api"], "`key_saved`: the app's first In-App Purchase key was saved."),
-    start_date: ms("The start of the window asked of Apple: 180 days before the import was queued."),
+    start_date: ms("The start of the window asked of Apple: 180 days (less 15 minutes, so the first request is inside Apple's limit) before the import was queued."),
     end_date: ms("The end of the window: when the import was queued. Later notifications arrive as usual."),
     through: { type: ["integer", "null"], description: "Apple's signed date of the last notification applied, in milliseconds. Null before the first page." },
     progress: num("The share of the window behind `through`, 0 to 1."),
@@ -36,7 +36,7 @@ export const appleHistorySchemas = {
 
 const example = (over = {}) => ({
   object: "apple_history_import", id: "ahi_3k9x2m7q1z8w4c5v", app_id: "app1a2b3c4d", status: "running", trigger: "api",
-  start_date: 1781481600000, end_date: 1797033600000, through: 1789257600000, progress: 0.5, pages: 640, notifications: 12800,
+  start_date: 1781482500000, end_date: 1797033600000, through: 1789257600000, progress: 0.5, pages: 640, notifications: 12800,
   known: 9100, created: 3510, skipped: 190, failed: 0, last_error: null, created_at: 1797033600000, started_at: 1797033660000, finished_at: null, ...over,
 });
 
