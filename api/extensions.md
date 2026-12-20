@@ -9192,6 +9192,7 @@ Google subscriptions without `purchase_token` are keyed `needs_token_refresh:<or
 | `customers[].purchases[].environment` | `production`, `sandbox` | no |  |
 | `customers[].purchases[].purchased_at` | integer | yes |  |
 | `customers[].purchases[].store_purchase_identifier` | string | yes |  |
+| `customers[].purchases[].ownership` | `purchased`, `family_shared` | no | Omitted: as stored (`purchased` for a new purchase). `family_shared` books the purchase and its refund as $0. |
 | `customers[].purchases[].status` | `owned`, `refunded` | no |  |
 | `customers[].purchases[].refunded_at` | integer or null | no |  |
 | `customers[].purchases[].consumable` | boolean | no |  |
@@ -13405,7 +13406,7 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `environment` | `production`, `sandbox` | yes |  |
 | `store` | string | yes |  |
 | `store_purchase_identifier` | string | no |  |
-| `ownership` | `purchased` | no |  |
+| `ownership` | `purchased`, `family_shared` | no | `family_shared`: a family member's copy of an App Store non-consumable, a $0 sale (`revenue_in_usd` is 0). |
 | `country` | string | no |  |
 
 ### PurchaseLink

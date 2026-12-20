@@ -7914,7 +7914,7 @@ Counts and totals carry only `value`. The control has no `lift` or `chance_to_be
 | `environment` | `production`, `sandbox` | yes |  |
 | `store` | string | yes |  |
 | `store_purchase_identifier` | string | no |  |
-| `ownership` | `purchased` | no |  |
+| `ownership` | `purchased`, `family_shared` | no | `family_shared`: a family member's copy of an App Store non-consumable, a $0 sale (`revenue_in_usd` is 0). |
 | `country` | string | no |  |
 
 ### StoreDetails

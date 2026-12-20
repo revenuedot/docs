@@ -268,7 +268,7 @@ export const schemas = {
     object: { type: "string", const: "purchase" }, id: str(), customer_id: str(), original_customer_id: str(), product_id: str(),
     purchased_at: ms("Purchase time."), revenue_in_usd: ref("MonetaryAmount"), quantity: int(), status: en(["owned", "refunded"]),
     presented_offering_id: nstr("Offering the purchase was made from (its id, or the identifier the SDK sent when no such offering exists)."), entitlements: embeddedList(ref("Entitlement")), environment: en(["production", "sandbox"]),
-    store: str(), store_purchase_identifier: str(), ownership: en(["purchased"]), country: str(),
+    store: str(), store_purchase_identifier: str(), ownership: en(["purchased", "family_shared"], "`family_shared`: a family member's copy of an App Store non-consumable, a $0 sale (`revenue_in_usd` is 0)."), country: str(),
   }, ["object", "id", "customer_id", "product_id", "purchased_at", "status", "environment", "store"]),
   SubscriptionTransaction: obj({
     object: { type: "string", const: "subscription_transaction" }, id: str(), purchased_at: ms("Purchase time."), product_store_identifier: str(),
