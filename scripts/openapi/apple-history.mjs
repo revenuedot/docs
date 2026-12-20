@@ -54,11 +54,11 @@ Queues an import of the last 180 days of App Store Server Notifications Apple ke
 
 The import runs in the background; follow it with \`GET /v2/projects/{project_id}/apps/{app_id}/apple_history_imports\`. Saving the app's first In-App Purchase key starts one by itself.
 
-202 with the new import. 200 with the one already queued or running (\`queued: false\`). 422 \`unprocessable_entity_error\` when the app has no In-App Purchase key; 400 for an app that is not an App Store app.`,
+202 with the new import. 200 with the one already queued or running (\`queued: false\`). 422 \`unprocessable_entity_error\` when the app has no In-App Purchase key; 400 for an app that is not an App Store app; 409 \`resource_locked_error\` (retryable) while the previous, failed import is still settling what it replayed.`,
       responses: {
         202: ok("The import was queued.", { allOf: [ref("AppleHistoryImport"), obj({ queued: { type: "boolean", enum: [true] } }, ["queued"])] }, { ...example({ status: "queued", through: null, progress: 0, pages: 0, notifications: 0, known: 0, created: 0, skipped: 0, started_at: null }), queued: true }),
         200: ok("An import is already queued or running.", { allOf: [ref("AppleHistoryImport"), obj({ queued: { type: "boolean", enum: [false] } }, ["queued"])] }, { ...example(), queued: false }),
-        ...v2Errors(400, 401, 403, 404, 422),
+        ...v2Errors(400, 401, 403, 404, 409, 422),
       } }),
   },
   [`${P}/apple_history_imports`]: {

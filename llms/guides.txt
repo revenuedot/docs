@@ -151,7 +151,7 @@ Apple keeps the last 180 days of App Store Server Notifications for each app. Re
   npx revenuedot import apple --to "$REVENUEDOT_URL" --wait
   curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/actions/import_apple_history" -H "Authorization: Bearer $SECRET_KEY"
   ```
-- Follow it with `GET /v2/projects/{project_id}/apps/{app_id}/apple_history_imports` (`status`, `progress`, `created`). It reads 20 notifications a page in the background; 25,000 notifications take about an hour.
+- Follow it with `GET /v2/projects/{project_id}/apps/{app_id}/apple_history_imports` (`status`, `progress`, `created`). It works in the background, 20 notifications a page, for 40 seconds of every minute.
 
 What the import does with each notification:
 - A purchase RevenueDot does not know is added, on an anonymous customer, or on the customer the purchase's [`appAccountToken`](https://developer.apple.com/documentation/storekit/product/purchaseoption/appaccounttoken(_:)) names. When the app next opens, the SDK's receipt sync moves it to the signed-in user.
@@ -159,6 +159,8 @@ What the import does with each notification:
 - Sales keep their original dates in charts. They do not count toward [RevenueDot Cloud's tracked revenue](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/cloud-billing.md), like imported history.
 - A notification older than the state RevenueDot already has never replaces it, so the import never rolls back a newer renewal or cancellation, and running it again changes nothing.
 - Refund requests (`CONSUMPTION_REQUEST`) in the history are not answered again.
+- A notification Apple is still retrying (it never reached your server) is news, not history: it is applied as if it had just arrived and announced as usual.
+- While an import runs, a live notification for a subscriber RevenueDot does not know yet creates them, even with **Track new purchases** off.
 
 Apple's history leaves out one group: yearly subscribers last billed more than 180 days ago who changed nothing since. They come in with their next renewal, when the app next posts its receipt, or from a [RevenueCat import](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/README.md).
 

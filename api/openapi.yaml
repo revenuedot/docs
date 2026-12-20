@@ -42988,7 +42988,7 @@ paths:
 
         The import runs in the background; follow it with `GET /v2/projects/{project_id}/apps/{app_id}/apple_history_imports`. Saving the app's first In-App Purchase key starts one by itself.
 
-        202 with the new import. 200 with the one already queued or running (`queued: false`). 422 `unprocessable_entity_error` when the app has no In-App Purchase key; 400 for an app that is not an App Store app.
+        202 with the new import. 200 with the one already queued or running (`queued: false`). 422 `unprocessable_entity_error` when the app has no In-App Purchase key; 400 for an app that is not an App Store app; 409 `resource_locked_error` (retryable) while the previous, failed import is still settling what it replayed.
       security:
         - secretApiKey: []
         - dashboardSession: []
@@ -43076,6 +43076,8 @@ paths:
           $ref: "#/components/responses/V2Error403"
         "404":
           $ref: "#/components/responses/V2Error404"
+        "409":
+          $ref: "#/components/responses/V2Error409"
         "422":
           $ref: "#/components/responses/V2Error422"
       x-source: routes/v2/apple-history.ts

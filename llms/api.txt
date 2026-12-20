@@ -4833,7 +4833,7 @@ Queues an import of the last 180 days of App Store Server Notifications Apple ke
 
 The import runs in the background; follow it with `GET /v2/projects/{project_id}/apps/{app_id}/apple_history_imports`. Saving the app's first In-App Purchase key starts one by itself.
 
-202 with the new import. 200 with the one already queued or running (`queued: false`). 422 `unprocessable_entity_error` when the app has no In-App Purchase key; 400 for an app that is not an App Store app.
+202 with the new import. 200 with the one already queued or running (`queued: false`). 422 `unprocessable_entity_error` when the app has no In-App Purchase key; 400 for an app that is not an App Store app; 409 `resource_locked_error` (retryable) while the previous, failed import is still settling what it replayed.
 
 **Path parameters**
 
@@ -4856,6 +4856,7 @@ curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/actions/im
 - **401**: No API key, or an unknown one. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
 - **403**: The key lacks a permission, or a public key was used. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
 - **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **409**: It already exists, or it conflicts with another object. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
 - **422**: The request is valid but cannot be done in this state or for this store. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
 
 Example 200 response:
