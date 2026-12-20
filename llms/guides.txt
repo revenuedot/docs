@@ -2313,14 +2313,15 @@ Store test purchases work against RevenueDot the same way they work in productio
 ## StoreKit testing in Xcode
 Purchases made with a StoreKit configuration file in Xcode are signed by Xcode, not Apple, so RevenueDot refuses them unless the app holds Xcode's certificate:
 
-1. In Xcode, open the `.storekit` file and choose **Editor → Save Public Certificate**.
-2. Save the certificate on the app as `xcode_certificate` (PEM or base64 DER), in the dashboard under **More settings → StoreKit testing in Xcode**, or with the API:
+1. In Xcode, open the `.storekit` file and choose **Editor → Save Public Certificate**. This certificate signs StoreKit 2 transactions.
+   - If the app buys with StoreKit 1 (its own `SKPaymentQueue` code, with the SDK set to `purchasesAreCompletedBy: .myApp, storeKitVersion: .storeKit1`), the SDK posts the app receipt instead, and Xcode signs receipts with a second certificate named "StoreKit". It is inside every test receipt: `base64 -d -i receipt.b64 | openssl pkcs7 -inform DER -print_certs`. Save both certificates, one PEM after the other.
+2. Save the certificate on the app as `xcode_certificate` (one or more PEM certificates, or one base64 DER), in the dashboard under **More settings → StoreKit testing in Xcode**, or with the API:
    ```bash
    curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID" \
      -H "Authorization: Bearer $SECRET_KEY" -H "Content-Type: application/json" \
      -d "$(jq -n --rawfile cert StoreKitTestCertificate.pem '{app_store: {xcode_certificate: $cert}}')"
    ```
-3. Buy in the simulator. RevenueDot trusts the local transactions and does not call Apple for them.
+3. Buy in the simulator. RevenueDot trusts the local transactions and receipts whose signature verifies against a saved certificate, records them as sandbox, and does not call Apple for them.
 
 ## Google Play license testers
 1. In Play Console, add testers under **Setup → License testing**, and publish the app to an internal test track.
