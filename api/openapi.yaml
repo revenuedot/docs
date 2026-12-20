@@ -51432,6 +51432,7 @@ paths:
                 subscriptions: 10
                 needs_token_refresh: 0
                 needs_token_refresh_by_app: {}
+                imported_at: 1797465600000
         "401":
           $ref: "#/components/responses/V2Error401"
         "403":
@@ -67620,6 +67621,11 @@ components:
           type: object
           additionalProperties:
             type: integer
+        imported_at:
+          type:
+            - integer
+            - "null"
+          description: When the first customers were imported into the project (milliseconds since 1970), or null before any. A re-run of `revenuedot import` (CLI 0.3.10 and later) reads it to keep the catalog edited in RevenueDot since then. Servers before 2026-12-20 leave it out.
       required:
         - object
         - customers

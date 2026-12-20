@@ -426,6 +426,7 @@ export const schemas = {
     object: { type: "string", const: "import_status" }, customers: int(), subscriptions: int(),
     needs_token_refresh: int("Google Play subscriptions still waiting for their purchase token."),
     needs_token_refresh_by_app: { type: "object", additionalProperties: { type: "integer" } },
+    imported_at: { type: ["integer", "null"], description: "When the first customers were imported into the project (milliseconds since 1970), or null before any. A re-run of `revenuedot import` (CLI 0.3.10 and later) reads it to keep the catalog edited in RevenueDot since then. Servers before 2026-12-20 leave it out." },
   }, ["object", "customers", "subscriptions", "needs_token_refresh", "needs_token_refresh_by_app"]),
 };
 

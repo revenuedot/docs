@@ -9364,7 +9364,8 @@ Example 200 response:
   "customers": 13,
   "subscriptions": 10,
   "needs_token_refresh": 0,
-  "needs_token_refresh_by_app": {}
+  "needs_token_refresh_by_app": {},
+  "imported_at": 1797465600000
 }
 ```
 
@@ -13147,6 +13148,7 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `subscriptions` | integer | yes |  |
 | `needs_token_refresh` | integer | yes | Google Play subscriptions still waiting for their purchase token. |
 | `needs_token_refresh_by_app` | object | yes |  |
+| `imported_at` | integer or null | no | When the first customers were imported into the project (milliseconds since 1970), or null before any. A re-run of `revenuedot import` (CLI 0.3.10 and later) reads it to keep the catalog edited in RevenueDot since then. Servers before 2026-12-20 leave it out. |
 
 ### IndicativePrice
 
