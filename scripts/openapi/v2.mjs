@@ -102,7 +102,7 @@ RevenueDot extensions in the store object: \`notification_forward_url\` (copy st
   },
   [`${P}/apps/{app_id}/public_api_keys`]: {
     get: op({ id: "listPublicApiKeys", tag: "Apps", summary: "Get an app's public SDK keys", security: SECRET, source: R.apps, scopes: ["project_configuration:apps:read"], parameters: [project, param("AppId")],
-      description: "The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`): earlier keys that still work for builds that ship them. Most apps have one key.",
+      description: "The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`, id `pk_<app>_<last 8 characters of the key>`): earlier keys that still work for builds that ship them. Most apps have one key.",
       responses: { 200: list(ref("PublicApiKey"), "The current key, then any legacy keys.", { object: "list", items: [{ object: "public_api_key", id: "pk_appvnrm0a5h", key: "test_ea5120a23e7b9626f8eff225a627762c", environment: "sandbox", app_id: "appvnrm0a5h", created_at: 1790800900758, legacy: false }], next_page: null, url: "/v2/projects/proj18pzzkao/apps/appvnrm0a5h/public_api_keys" }), ...E(404) } }),
     post: op({ id: "createPublicApiKey", tag: "Apps", summary: "Issue a new public SDK key", security: SECRET, source: R.apps, extension: true, scopes: ["project_configuration:apps:read_write"], parameters: [project, param("AppId")],
       description: "Gives the app a new public SDK key for the builds you ship next. The key it replaces keeps working as a legacy key, so app versions already in users' hands keep their purchases. Use it after the importer kept a RevenueCat key, so new builds carry a RevenueDot key. An app keeps its 20 newest legacy keys.",
@@ -701,7 +701,7 @@ Google subscriptions without \`purchase_token\` are keyed \`needs_token_refresh:
   },
   [`${P}/import/apps/{app_id}/public_key`]: {
     post: op({ id: "importPublicKey", tag: "Migration import", summary: "Keep an app's existing SDK key", security: SECRET, source: R.import, extension: true, scopes: ["project_configuration:apps:read_write"], parameters: [project, param("AppId")],
-      description: "Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store, and no other app may use the key. The key it replaces keeps working as a legacy key.",
+      description: "Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store, and no other app may use the key, current or legacy. The key it replaces keeps working as a legacy key. Sending a key the app already keeps as a legacy key changes nothing, so re-running the importer never undoes a key you issued.",
       requestBody: body(obj({ public_key: str(undefined, { minLength: 4, maxLength: 255 }) }, ["public_key"]), { public_key: "appl_AbCdEfGhIjKlMnOpQrStUvWxYz" }),
       responses: { 200: ok("The key.", ref("PublicApiKey")), ...v2Errors(400, 401, 403, 404, 409) } }),
   },

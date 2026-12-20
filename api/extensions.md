@@ -9239,7 +9239,7 @@ Example 200 response:
 
 `POST /v2/projects/{project_id}/import/apps/{app_id}/public_key` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
 
-Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store, and no other app may use the key. The key it replaces keeps working as a legacy key.
+Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store, and no other app may use the key, current or legacy. The key it replaces keeps working as a legacy key. Sending a key the app already keeps as a legacy key changes nothing, so re-running the importer never undoes a key you issued.
 
 **Path parameters**
 

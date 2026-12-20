@@ -5131,7 +5131,7 @@ paths:
       tags:
         - Apps
       summary: Get an app's public SDK keys
-      description: "The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`): earlier keys that still work for builds that ship them. Most apps have one key."
+      description: "The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`, id `pk_<app>_<last 8 characters of the key>`): earlier keys that still work for builds that ship them. Most apps have one key."
       security:
         - secretApiKey: []
         - dashboardSession: []
@@ -51085,7 +51085,7 @@ paths:
       tags:
         - Migration import
       summary: Keep an app's existing SDK key
-      description: Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store, and no other app may use the key. The key it replaces keeps working as a legacy key.
+      description: Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store, and no other app may use the key, current or legacy. The key it replaces keeps working as a legacy key. Sending a key the app already keeps as a legacy key changes nothing, so re-running the importer never undoes a key you issued.
       security:
         - secretApiKey: []
         - dashboardSession: []

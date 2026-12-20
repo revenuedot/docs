@@ -299,7 +299,7 @@ Example 200 response:
 
 `GET /v2/projects/{project_id}/apps/{app_id}/public_api_keys` · Auth: secret key or dashboard session · Permissions: `project_configuration:apps:read`
 
-The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`): earlier keys that still work for builds that ship them. Most apps have one key.
+The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`, id `pk_<app>_<last 8 characters of the key>`): earlier keys that still work for builds that ship them. Most apps have one key.
 
 **Path parameters**
 
