@@ -299,7 +299,12 @@ The Android SDK built for Amazon asks for it on subscription purchases and reads
   },
   "/v1/config/{domain}": {
     parameters: [{ name: "domain", in: "path", required: true, schema: str(), description: "Config domain the SDK asks for (for example `app`)." }],
-    get: op({ id: "getRemoteConfig", tag: "SDK support", summary: "Remote config fallback (none)", security: PUBLIC, source: SDK, description: "The SDK's JSON fallback host path, never used with a proxy URL. Answers 204.", responses: { 204: { description: "No config." } } }),
+    get: op({ id: "getRemoteConfig", tag: "SDK support", summary: "Remote config fallback: the same configuration as JSON", security: PUBLIC, source: SDK,
+      description: `
+The SDKs' fallback when \`POST /v1/config/{domain}\` fails with a server or network error and no configuration is cached (never with a proxy URL).
+Answers the configuration JSON alone (element 0 of the POST's RC Container) as \`application/json\`, with no blob inline: the SDK downloads blobs from
+\`/blobs/{blob_ref}\`, as the \`sources\` topic says. Signed over the whole body, without a nonce.`,
+      responses: { 200: ok("The configuration.", obj({ domain: str(), manifest: str(), active_topics: arr(str()), prefetch_blobs: arr(str()), topics: obj({}) }), { domain: "app", manifest: "v1.Qm9vdHN0cmFw", active_topics: ["sources", "ui_config", "workflows"], prefetch_blobs: [], topics: {} }) } }),
     post: op({ id: "postRemoteConfig", tag: "SDK support", summary: "Remote config: paywalls and UI settings", security: PUBLIC, source: SDK,
       description: `
 How current SDKs (iOS 5.83 and later) load paywalls. The body is an RC Container (\`application/x-rc-format\`): an 8-byte header ("RC", version 1), then elements of

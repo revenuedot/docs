@@ -22,11 +22,10 @@ RevenueDot answers the RevenueCat SDKs, REST API v1 and v2, and webhook payloads
 - The RevenueDot forks fix all three. Source: [`prd/sdk-forks/PRD.md`](https://github.com/revenuedot/revenuedot/blob/main/prd/sdk-forks/PRD.md), section 2.
 
 **SDK calls that answer with a fixed reply**
-Every other SDK call does the real work, including Customer Center (configuration and support tickets), virtual currency balances, paywalls in the offerings response and in remote config, targeting and placements, and the paywall, Customer Center and ad events sent to `/v1/events`, which feed the [charts](../guides/charts.md).
+Every other SDK call does the real work, including Customer Center (configuration and support tickets), virtual currency balances, paywalls in the offerings response and in remote config (and its fallback `GET /v1/config/{domain}`), targeting and placements, and the paywall, Customer Center and ad events sent to `/v1/events`, which feed the [charts](../guides/charts.md).
 
 | SDK call | What RevenueDot answers | Effect in the app |
 |---|---|---|
-| Remote config fallback (`GET /v1/config/{domain}`) | 204, no body | None. The SDKs read remote config, including published paywalls, from `POST /v1/config/{domain}`, which answers with real data. The `GET` form is only for RevenueCat's fallback host, which the SDK never uses with a proxy URL |
 | Diagnostics (`POST /v1/diagnostics`) | 200 `{}`, then dropped | No effect |
 | purchases-js Web Billing checkout (`rcb_` keys, `/rcbilling/v1/checkout/*`) | 400 with code 7000 (7877 for a checkout session id); branding answers the app's name | The checkout fails with an error and is not retried. Sell on the web with RevenueDot's [hosted checkout](../guides/web-billing.md) instead |
 | Rewarded ad verification (`pollRewardVerification`) for ad networks other than AdMob | `status: pending` | AdMob rewards are verified with Google's signed callback (see [Ads](../guides/ads.md)). Callbacks from AppLovin MAX, ironSource and Unity Ads are not built, so their rewards never read as verified |
