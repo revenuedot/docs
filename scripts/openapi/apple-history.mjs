@@ -48,7 +48,7 @@ export const appleHistoryPaths = {
 Queues an import of the last 180 days of App Store Server Notifications Apple keeps for the app ([Get Notification History](https://developer.apple.com/documentation/appstoreserverapi/get-notification-history)). Each notification is applied as if it had just arrived, so every subscriber who bought, renewed or changed their subscription in that time exists with Apple's state, including people RevenueDot never saw. See [the guide](${GUIDE}).
 
 - Purchases RevenueDot does not know are added (on an anonymous customer, or the one the purchase's \`appAccountToken\` names).
-- Events go into each customer's history, dated when Apple signed the notification. No webhook or integration is sent.
+- Events go into each customer's history, dated when Apple signed the notification. No webhook or integration is sent, except for a notification Apple is still retrying (it never reached the server): that one is applied as if it had just arrived and announced as usual.
 - Sales are recorded with their original dates. They are left out of RevenueDot Cloud's tracked revenue, as imported history is.
 - Running it again changes nothing. A notification older than the state RevenueDot has never replaces it.
 

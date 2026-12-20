@@ -83,7 +83,7 @@ What the import does with each notification:
 - While an import runs, a live production notification for a subscriber RevenueDot does not know yet creates them, even with **Track new purchases** off (sandbox ones follow the setting as usual).
 
 What Apple's history leaves out:
-- Yearly subscribers last billed more than 180 days ago who changed nothing since. They come in with their next renewal, when the app next posts its receipt, or from a [RevenueCat import](../migrate/README.md).
+- Yearly subscribers last billed more than 180 days ago who changed nothing since. They come in with their next renewal when **Track new purchases from server-to-server notifications** is on, when the app next posts its receipt, or from a [RevenueCat import](../migrate/README.md).
 - One-time purchases (lifetime unlocks, non-renewing subscriptions) made before the 180 days, which never renew: they come in when the app posts its receipt or restores purchases, or from a RevenueCat import.
 - Sandbox and TestFlight purchases: the import reads production history only, so a sandbox-only app imports nothing.
 
