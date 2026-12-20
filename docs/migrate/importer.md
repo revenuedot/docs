@@ -136,7 +136,7 @@ RevenueCat's customer list leaves some customers out, and an [import from Apple]
 2. For each, it asks RevenueCat which customer holds it, with [Search subscriptions](https://www.revenuecat.com/docs/api-v2#tag/Subscription/operation/search-subscriptions) by any of its App Store transaction ids or Google Play order ids.
 3. It imports those RevenueCat customers the way `--ids` does: no events, webhooks or integration deliveries. A subscription held by a customer no app ever used moves to RevenueCat's customer, with its app user ids and attributes. A newer attribute value RevenueDot already has stays. The catalog and SDK keys are only read, to match ids: nothing in them changes.
 
-A subscription or one-time purchase RevenueDot holds on another customer an app has used (one restored or transferred since the switch) stays with that customer, whether or not it is in the window (`keep_app_users`), so an import never undoes a transfer. The report counts subscriptions held by the same customer in both systems, adopted ones, ones RevenueCat does not know (bought after the switch), and the ones left alone. `--dry-run` prints the report and writes nothing. Running it again changes nothing.
+It imports with `keep_stored`: every subscription and purchase RevenueDot already has keeps its state, since RevenueDot may know newer facts than RevenueCat (a refund, auto-renew turned off). Only one held by a customer no app ever used changes hands; one another app user holds (restored or transferred since the switch) stays with them, whether or not it is in the window, so an import never undoes a transfer. The report counts subscriptions held by the same customer in both systems, adopted ones, ones RevenueCat does not know (bought after the switch), and the ones left alone. `--dry-run` prints the report and writes nothing. Running it again changes nothing.
 
 ## Print the cutover plan
 ```bash
@@ -201,7 +201,7 @@ curl -s -X POST https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/cu
 - Subscriptions are keyed the way the stores report them: App Store by `original_transaction_id`, Google Play by `purchase_token` (send it when you have it), others by `store_subscription_identifier`.
 - `emit_events` (default `false`): `true` records lifecycle events and queues webhooks as if the purchases just happened.
 - `resolve_store_ids` (default `true`): use the app's store credentials, when set, to confirm Apple original transaction ids and look up Google purchase tokens.
-- `keep_app_users` (default `false`): a subscription or one-time purchase another customer holds normally moves to the imported customer. With `true` it stays with a holder an app has used (seen by an SDK, or with a non-anonymous app user id); only a customer no app ever used gives it up. `import owners` sets it.
+- `keep_stored` (default `false`): normally the import writes the source's state of each subscription and purchase, and moves one another customer holds to the imported customer. With `true`, every subscription and purchase already stored keeps its state and holder, except one held by a customer no app ever used (seen by no SDK, with only anonymous app user ids), which moves to the imported customer with its revenue rows. New ones import as usual. `import owners` sets it.
 - Each customer's `status` is `created`, `updated` or `merged`. Customers that share an alias with an existing customer merge into one.
 - Subscriptions that already ended import as expired, so the expiration job sends nothing for old history.
 
@@ -220,7 +220,7 @@ curl -s -X POST https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/ap
 curl -s "https://revenuedot.example.com/v2/projects/$PROJECT_ID/import/store_chains?access_since=1790000000000" -H "Authorization: Bearer $SECRET_KEY"
 ```
 ```json
-{"object":"list","items":[{"object":"store_chain","id":"sub_7f3k2","store":"app_store","product_identifier":"pro_annual","store_key":"2000000612345678","original_transaction_id":"2000000612345678","store_transaction_id":"2000000712345678","access_ends_at":1798761600000,"customer_id":"cus_a1b2c3","app_user_ids":["$RCAnonymousID:0f1e2d3c4b5a69788796a5b4c3d2e1f0"],"owner_seen_in_app":false}],"next_page":null}
+{"object":"list","items":[{"object":"store_chain","id":"sub_7f3k2","store":"app_store","product_identifier":"pro_annual","store_key":"2000000612345678","original_transaction_id":"2000000612345678","store_transaction_id":"2000000712345678","access_ends_at":1798761600000,"customer_id":"cus_a1b2c3","app_user_ids":["$RCAnonymousID:0f1e2d3c4b5a69788796a5b4c3d2e1f0"],"owner_seen_in_app":false}],"next_page":null,"url":"/v2/projects/proj1a2b3c4d/import/store_chains"}
 ```
 
 **`GET /v2/projects/{project_id}/import/status`** counts what is in the project and how many Google Play subscriptions still wait for a purchase token. It needs `customer_information:customers:read`.

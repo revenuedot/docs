@@ -21331,7 +21331,7 @@ Google subscriptions without `purchase_token` are keyed `needs_token_refresh:<or
 | `customers[].purchases[].country` | string or null | no |  |
 | `emit_events` | boolean | no | Default false. |
 | `resolve_store_ids` | boolean | no | Default true: use the app's store credentials to confirm Apple ids and find Google tokens. |
-| `keep_app_users` | boolean | no | Default false: a subscription or purchase another customer holds moves to the imported customer. True keeps it with a holder an app has used; only a customer no app ever used gives it up. |
+| `keep_stored` | boolean | no | Default false. True keeps every subscription and purchase already stored as it is, state and holder, except one held by a customer no app ever used, which moves to the imported customer. New ones import as usual. |
 
 **Example request**
 
@@ -21458,7 +21458,8 @@ Example 200 response:
       "owner_seen_in_app": false
     }
   ],
-  "next_page": null
+  "next_page": null,
+  "url": "/v2/projects/proj1a2b3c4d/import/store_chains"
 }
 ```
 
