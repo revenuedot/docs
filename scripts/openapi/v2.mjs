@@ -722,6 +722,6 @@ Google subscriptions without \`purchase_token\` are keyed \`needs_token_refresh:
   },
   [`${P}/import/status`]: {
     get: op({ id: "getImportStatus", tag: "Migration import", summary: "What still needs attention after an import", security: SECRET, source: R.import, extension: true, scopes: ["customer_information:customers:read"], parameters: [project],
-      responses: { 200: ok("Counts.", ref("ImportStatus"), { object: "import_status", customers: 13, subscriptions: 10, needs_token_refresh: 0, needs_token_refresh_by_app: {} }), ...E(404) } }),
+      responses: { 200: ok("Counts.", ref("ImportStatus"), { object: "import_status", customers: 13, subscriptions: 10, needs_token_refresh: 0, needs_token_refresh_by_app: {}, imported_at: 1797465600000 }), ...E(404) } }),
   },
 };
