@@ -21,6 +21,7 @@ import { enterprisePaths, enterpriseSchemas } from "./enterprise.mjs";
 import { movePaths } from "./moves.mjs";
 import { accountPaths } from "./account.mjs";
 import { productEditorPaths, productEditorSchemas } from "./product-editor.mjs";
+import { appleHistoryPaths, appleHistorySchemas } from "./apple-history.mjs";
 import { insightsPaths } from "./insights.mjs";
 
 /**
@@ -175,9 +176,9 @@ export function buildDocument() {
       { url: "https://{host}", description: "Your self-hosted RevenueDot", variables: { host: { default: "revenuedot.example.com" } } },
     ],
     tags: tags(),
-    paths: withPlanRequired({ ...sdkPaths, ...v2Paths, ...v2MorePaths, ...v2RestPaths, ...paywallPaths, ...targetingPaths, ...chartPaths, ...integrationPaths, ...adsPaths, ...lifecyclePaths, ...webPaths, ...assistantPaths, ...insightsPaths, ...recoveryPaths, ...movePaths, ...productEditorPaths, ...settingsPathsAll, ...extensionPaths, ...accountPaths, ...enterprisePaths }),
+    paths: withPlanRequired({ ...sdkPaths, ...v2Paths, ...v2MorePaths, ...v2RestPaths, ...paywallPaths, ...targetingPaths, ...chartPaths, ...integrationPaths, ...adsPaths, ...lifecyclePaths, ...webPaths, ...assistantPaths, ...insightsPaths, ...recoveryPaths, ...movePaths, ...productEditorPaths, ...appleHistoryPaths, ...settingsPathsAll, ...extensionPaths, ...accountPaths, ...enterprisePaths }),
     webhooks,
-    components: { schemas: { ...schemas, ...targetingSchemas, ...webSchemas, ...productEditorSchemas, ...enterpriseSchemas }, parameters, responses, securitySchemes },
+    components: { schemas: { ...schemas, ...targetingSchemas, ...webSchemas, ...productEditorSchemas, ...appleHistorySchemas, ...enterpriseSchemas }, parameters, responses, securitySchemes },
     security: [{ secretApiKey: [] }],
     externalDocs: { description: "RevenueDot documentation", url: "https://github.com/revenuedot/docs" },
   };

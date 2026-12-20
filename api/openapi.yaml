@@ -42972,6 +42972,193 @@ paths:
       x-scopes:
         - project_configuration:products:read_write
       x-revenuedot-extension: true
+  /v2/projects/{project_id}/apps/{app_id}/actions/import_apple_history:
+    post:
+      operationId: importAppleHistory
+      tags:
+        - Apps
+      summary: Import subscribers from Apple
+      description: |-
+        Queues an import of the last 180 days of App Store Server Notifications Apple keeps for the app ([Get Notification History](https://developer.apple.com/documentation/appstoreserverapi/get-notification-history)). Each notification is applied as if it had just arrived, so every subscriber who bought, renewed or changed their subscription in that time exists with Apple's state, including people RevenueDot never saw. See [the guide](../docs/guides/app-store.md#import-subscribers-from-apple).
+
+        - Purchases RevenueDot does not know are added (on an anonymous customer, or the one the purchase's `appAccountToken` names).
+        - Events go into each customer's history, dated when Apple signed the notification. No webhook or integration is sent, except for a notification Apple is still retrying (it never reached the server): that one is applied as if it had just arrived and announced as usual.
+        - Sales are recorded with their original dates. They are left out of RevenueDot Cloud's tracked revenue, as imported history is.
+        - Running it again changes nothing. A notification older than the state RevenueDot has never replaces it.
+
+        The import runs in the background; follow it with `GET /v2/projects/{project_id}/apps/{app_id}/apple_history_imports`. Saving the app's first In-App Purchase key starts one by itself.
+
+        202 with the new import. 200 with the one already queued or running (`queued: false`). 422 `unprocessable_entity_error` when the app has no In-App Purchase key; 400 for an app that is not an App Store app; 409 `resource_locked_error` (retryable) while the previous, failed import is still settling what it replayed.
+      security:
+        - secretApiKey: []
+        - dashboardSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/AppId"
+      responses:
+        "200":
+          description: An import is already queued or running.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/AppleHistoryImport"
+                  - type: object
+                    properties:
+                      queued:
+                        type: boolean
+                        enum:
+                          - false
+                    required:
+                      - queued
+              example:
+                object: apple_history_import
+                id: ahi_3k9x2m7q1z8w4c5v
+                app_id: app1a2b3c4d
+                status: running
+                trigger: api
+                start_date: 1781482500000
+                end_date: 1797033600000
+                through: 1789257600000
+                progress: 0.5
+                pages: 640
+                notifications: 12800
+                known: 9100
+                created: 3510
+                skipped: 190
+                failed: 0
+                last_error: null
+                created_at: 1797033600000
+                started_at: 1797033660000
+                finished_at: null
+                queued: false
+        "202":
+          description: The import was queued.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/AppleHistoryImport"
+                  - type: object
+                    properties:
+                      queued:
+                        type: boolean
+                        enum:
+                          - true
+                    required:
+                      - queued
+              example:
+                object: apple_history_import
+                id: ahi_3k9x2m7q1z8w4c5v
+                app_id: app1a2b3c4d
+                status: queued
+                trigger: api
+                start_date: 1781482500000
+                end_date: 1797033600000
+                through: null
+                progress: 0
+                pages: 0
+                notifications: 0
+                known: 0
+                created: 0
+                skipped: 0
+                failed: 0
+                last_error: null
+                created_at: 1797033600000
+                started_at: null
+                finished_at: null
+                queued: true
+        "400":
+          $ref: "#/components/responses/V2Error400"
+        "401":
+          $ref: "#/components/responses/V2Error401"
+        "403":
+          $ref: "#/components/responses/V2Error403"
+        "404":
+          $ref: "#/components/responses/V2Error404"
+        "409":
+          $ref: "#/components/responses/V2Error409"
+        "422":
+          $ref: "#/components/responses/V2Error422"
+      x-source: routes/v2/apple-history.ts
+      x-scopes:
+        - project_configuration:apps:read_write
+      x-revenuedot-extension: true
+  /v2/projects/{project_id}/apps/{app_id}/apple_history_imports:
+    get:
+      operationId: listAppleHistoryImports
+      tags:
+        - Apps
+      summary: List imports from Apple
+      description: The app's latest five imports from Apple's notification history, newest first, with their progress. `next_page` is always null.
+      security:
+        - secretApiKey: []
+        - dashboardSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/AppId"
+      responses:
+        "200":
+          description: The imports.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - object
+                  - items
+                  - next_page
+                  - url
+                properties:
+                  object:
+                    type: string
+                    const: list
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AppleHistoryImport"
+                  next_page:
+                    type:
+                      - string
+                      - "null"
+                    description: Path of the next page, or null on the last page.
+                  url:
+                    type: string
+                    description: Path of this list.
+              example:
+                object: list
+                items:
+                  - object: apple_history_import
+                    id: ahi_3k9x2m7q1z8w4c5v
+                    app_id: app1a2b3c4d
+                    status: done
+                    trigger: api
+                    start_date: 1781482500000
+                    end_date: 1797033600000
+                    through: 1797033600000
+                    progress: 1
+                    pages: 640
+                    notifications: 12800
+                    known: 9100
+                    created: 3510
+                    skipped: 190
+                    failed: 0
+                    last_error: null
+                    created_at: 1797033600000
+                    started_at: 1797033660000
+                    finished_at: 1797037200000
+                next_page: null
+                url: /v2/projects/proj18pzzkao/apps/app1a2b3c4d/apple_history_imports
+        "401":
+          $ref: "#/components/responses/V2Error401"
+        "403":
+          $ref: "#/components/responses/V2Error403"
+        "404":
+          $ref: "#/components/responses/V2Error404"
+      x-source: routes/v2/apple-history.ts
+      x-scopes:
+        - project_configuration:apps:read
+      x-revenuedot-extension: true
   /v2/projects/{project_id}/actions/transfer_ownership:
     post:
       operationId: transferProjectOwnership
@@ -69301,6 +69488,108 @@ components:
         - warnings
         - summary
         - options
+    AppleHistoryImport:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+            - apple_history_import
+        id:
+          type: string
+          description: Import id (ahi_...).
+        app_id:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - running
+            - done
+            - failed
+          description: "`running`: the background job is working on it, a page of 20 notifications at a time. `failed`: given up (see `last_error`); start another to carry on."
+        trigger:
+          type: string
+          enum:
+            - key_saved
+            - dashboard
+            - api
+          description: "`key_saved`: the app's first In-App Purchase key was saved."
+        start_date:
+          type: integer
+          format: int64
+          description: "The start of the window asked of Apple: 180 days (less 15 minutes, so the first request is inside Apple's limit) before the import was queued. Epoch milliseconds."
+        end_date:
+          type: integer
+          format: int64
+          description: "The end of the window: when the import was queued. Later notifications arrive as usual. Epoch milliseconds."
+        through:
+          type:
+            - integer
+            - "null"
+          description: Apple's signed date of the last notification applied, in milliseconds. Null before the first page.
+        progress:
+          type: number
+          description: The share of the window behind `through`, 0 to 1.
+        pages:
+          type: integer
+          description: Pages read from Apple.
+        notifications:
+          type: integer
+          description: Notifications read.
+        known:
+          type: integer
+          description: Notifications that changed or confirmed a purchase RevenueDot already had.
+        created:
+          type: integer
+          description: Notifications that added a purchase (and, when needed, an anonymous customer).
+        skipped:
+          type: integer
+          description: "Notifications with nothing to apply: refund requests, which are not answered again, and types about no purchase."
+        failed:
+          type: integer
+          description: Notifications that could not be applied, such as one for another bundle ID.
+        last_error:
+          type:
+            - string
+            - "null"
+          description: "The last problem: Apple's rate limit (the import waits as Apple asks), an outage, or a notification that could not be applied."
+        created_at:
+          type: integer
+          format: int64
+          description: Queued. Epoch milliseconds.
+        started_at:
+          type:
+            - integer
+            - "null"
+          format: int64
+          description: The background job first worked on it. Epoch milliseconds, or null.
+        finished_at:
+          type:
+            - integer
+            - "null"
+          format: int64
+          description: Done or given up. Epoch milliseconds, or null.
+      required:
+        - object
+        - id
+        - app_id
+        - status
+        - trigger
+        - start_date
+        - end_date
+        - through
+        - progress
+        - pages
+        - notifications
+        - known
+        - created
+        - skipped
+        - failed
+        - last_error
+        - created_at
+        - started_at
+        - finished_at
     EnterpriseStatus:
       type: object
       properties:

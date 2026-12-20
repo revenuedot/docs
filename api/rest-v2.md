@@ -13,10 +13,10 @@ RevenueDot-only endpoints are on [Extensions](extensions.md).
 
 Base URL: your server, for example `http://localhost:8787` or `https://revenuedot.example.com`. The examples read `REVENUEDOT_URL`, `PUBLIC_KEY`, `SECRET_KEY` and `PROJECT_ID` from your shell.
 
-## Operations on this page (181)
+## Operations on this page (183)
 
 - **Projects**: [List projects](#list-projects), [Create a project](#create-a-project)
-- **Apps**: [List apps](#list-apps), [Create an app](#create-an-app), [Get an app](#get-an-app), [Update an app and its store credentials](#update-an-app-and-its-store-credentials), [Delete an app](#delete-an-app), [Get an app's public SDK key](#get-an-apps-public-sdk-key), [Get a StoreKit configuration file](#get-a-storekit-configuration-file), [Issue a subscriber access token](#issue-a-subscriber-access-token), [List the products in the app's store](#list-the-products-in-the-apps-store), [Import products from the app's store](#import-products-from-the-apps-store)
+- **Apps**: [List apps](#list-apps), [Create an app](#create-an-app), [Get an app](#get-an-app), [Update an app and its store credentials](#update-an-app-and-its-store-credentials), [Delete an app](#delete-an-app), [Get an app's public SDK key](#get-an-apps-public-sdk-key), [Get a StoreKit configuration file](#get-a-storekit-configuration-file), [Issue a subscriber access token](#issue-a-subscriber-access-token), [List the products in the app's store](#list-the-products-in-the-apps-store), [Import products from the app's store](#import-products-from-the-apps-store), [Import subscribers from Apple](#import-subscribers-from-apple), [List imports from Apple](#list-imports-from-apple)
 - **Products**: [List products](#list-products), [Create a product](#create-a-product), [Get a product](#get-a-product), [Update a product](#update-a-product), [Delete a product](#delete-a-product), [List a product's prices](#list-a-products-prices), [List a product's prices (old path)](#list-a-products-prices-old-path), [Add Test Store prices](#add-test-store-prices), [Change a Test Store price](#change-a-test-store-price), [Remove a Test Store price](#remove-a-test-store-price), [Archive a product](#archive-a-product), [Unarchive a product](#unarchive-a-product), [Create the product in its store](#create-the-product-in-its-store)
 - **Entitlements**: [List entitlements](#list-entitlements), [Create an entitlement](#create-an-entitlement), [Get an entitlement](#get-an-entitlement), [Rename an entitlement](#rename-an-entitlement), [Delete an entitlement](#delete-an-entitlement), [Archive an entitlement](#archive-an-entitlement), [Unarchive an entitlement](#unarchive-an-entitlement), [List an entitlement's products](#list-an-entitlements-products), [Attach products to an entitlement](#attach-products-to-an-entitlement), [Detach products from an entitlement](#detach-products-from-an-entitlement)
 - **Offerings**: [List offerings](#list-offerings), [Create an offering](#create-an-offering), [Get an offering](#get-an-offering), [Update an offering or make it current](#update-an-offering-or-make-it-current), [Delete an offering](#delete-an-offering), [Duplicate an offering](#duplicate-an-offering), [Archive an offering](#archive-an-offering), [Unarchive an offering](#unarchive-an-offering)
@@ -544,6 +544,131 @@ curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/store_prod
 - **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
 - **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
 - **422**: The request is valid but cannot be done in this state or for this store. Returns [V2Error](#v2error).
+
+### Import subscribers from Apple
+
+`POST /v2/projects/{project_id}/apps/{app_id}/actions/import_apple_history` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
+
+Queues an import of the last 180 days of App Store Server Notifications Apple keeps for the app ([Get Notification History](https://developer.apple.com/documentation/appstoreserverapi/get-notification-history)). Each notification is applied as if it had just arrived, so every subscriber who bought, renewed or changed their subscription in that time exists with Apple's state, including people RevenueDot never saw. See [the guide](../docs/guides/app-store.md#import-subscribers-from-apple).
+
+- Purchases RevenueDot does not know are added (on an anonymous customer, or the one the purchase's `appAccountToken` names).
+- Events go into each customer's history, dated when Apple signed the notification. No webhook or integration is sent, except for a notification Apple is still retrying (it never reached the server): that one is applied as if it had just arrived and announced as usual.
+- Sales are recorded with their original dates. They are left out of RevenueDot Cloud's tracked revenue, as imported history is.
+- Running it again changes nothing. A notification older than the state RevenueDot has never replaces it.
+
+The import runs in the background; follow it with `GET /v2/projects/{project_id}/apps/{app_id}/apple_history_imports`. Saving the app's first In-App Purchase key starts one by itself.
+
+202 with the new import. 200 with the one already queued or running (`queued: false`). 422 `unprocessable_entity_error` when the app has no In-App Purchase key; 400 for an app that is not an App Store app; 409 `resource_locked_error` (retryable) while the previous, failed import is still settling what it replayed.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+
+**Example request**
+
+```bash
+curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/actions/import_apple_history" -H "Authorization: Bearer $SECRET_KEY"
+```
+
+**Responses**
+
+- **200**: An import is already queued or running.
+- **202**: The import was queued.
+- **400**: The request is invalid. Returns [V2Error](#v2error).
+- **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
+- **409**: It already exists, or it conflicts with another object. Returns [V2Error](#v2error).
+- **422**: The request is valid but cannot be done in this state or for this store. Returns [V2Error](#v2error).
+
+Example 200 response:
+
+```json
+{
+  "object": "apple_history_import",
+  "id": "ahi_3k9x2m7q1z8w4c5v",
+  "app_id": "app1a2b3c4d",
+  "status": "running",
+  "trigger": "api",
+  "start_date": 1781482500000,
+  "end_date": 1797033600000,
+  "through": 1789257600000,
+  "progress": 0.5,
+  "pages": 640,
+  "notifications": 12800,
+  "known": 9100,
+  "created": 3510,
+  "skipped": 190,
+  "failed": 0,
+  "last_error": null,
+  "created_at": 1797033600000,
+  "started_at": 1797033660000,
+  "finished_at": null,
+  "queued": false
+}
+```
+
+### List imports from Apple
+
+`GET /v2/projects/{project_id}/apps/{app_id}/apple_history_imports` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read`
+
+The app's latest five imports from Apple's notification history, newest first, with their progress. `next_page` is always null.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+
+**Example request**
+
+```bash
+curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/apple_history_imports" -H "Authorization: Bearer $SECRET_KEY"
+```
+
+**Responses**
+
+- **200**: The imports. Returns a list of [AppleHistoryImport](#applehistoryimport).
+- **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
+
+Example 200 response:
+
+```json
+{
+  "object": "list",
+  "items": [
+    {
+      "object": "apple_history_import",
+      "id": "ahi_3k9x2m7q1z8w4c5v",
+      "app_id": "app1a2b3c4d",
+      "status": "done",
+      "trigger": "api",
+      "start_date": 1781482500000,
+      "end_date": 1797033600000,
+      "through": 1797033600000,
+      "progress": 1,
+      "pages": 640,
+      "notifications": 12800,
+      "known": 9100,
+      "created": 3510,
+      "skipped": 190,
+      "failed": 0,
+      "last_error": null,
+      "created_at": 1797033600000,
+      "started_at": 1797033660000,
+      "finished_at": 1797037200000
+    }
+  ],
+  "next_page": null,
+  "url": "/v2/projects/proj18pzzkao/apps/app1a2b3c4d/apple_history_imports"
+}
+```
 
 ## Products
 
@@ -7138,6 +7263,30 @@ Only the object for the app's own `type` is present. Store secrets are never ret
 | `paddle.paddle_api_key` | null | no | Always null: the key is never returned (RevenueCat's field). |
 | `galaxy` | object | no | RevenueDot extension. |
 | `galaxy.package_name` | string | no |  |
+
+### AppleHistoryImport
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `object` | `apple_history_import` | yes |  |
+| `id` | string | yes | Import id (ahi_...). |
+| `app_id` | string | yes |  |
+| `status` | `queued`, `running`, `done`, `failed` | yes | `running`: the background job is working on it, a page of 20 notifications at a time. `failed`: given up (see `last_error`); start another to carry on. |
+| `trigger` | `key_saved`, `dashboard`, `api` | yes | `key_saved`: the app's first In-App Purchase key was saved. |
+| `start_date` | integer | yes | The start of the window asked of Apple: 180 days (less 15 minutes, so the first request is inside Apple's limit) before the import was queued. Epoch milliseconds. |
+| `end_date` | integer | yes | The end of the window: when the import was queued. Later notifications arrive as usual. Epoch milliseconds. |
+| `through` | integer or null | yes | Apple's signed date of the last notification applied, in milliseconds. Null before the first page. |
+| `progress` | number | yes | The share of the window behind `through`, 0 to 1. |
+| `pages` | integer | yes | Pages read from Apple. |
+| `notifications` | integer | yes | Notifications read. |
+| `known` | integer | yes | Notifications that changed or confirmed a purchase RevenueDot already had. |
+| `created` | integer | yes | Notifications that added a purchase (and, when needed, an anonymous customer). |
+| `skipped` | integer | yes | Notifications with nothing to apply: refund requests, which are not answered again, and types about no purchase. |
+| `failed` | integer | yes | Notifications that could not be applied, such as one for another bundle ID. |
+| `last_error` | string or null | yes | The last problem: Apple's rate limit (the import waits as Apple asks), an outage, or a notification that could not be applied. |
+| `created_at` | integer | yes | Queued. Epoch milliseconds. |
+| `started_at` | integer or null | yes | The background job first worked on it. Epoch milliseconds, or null. |
+| `finished_at` | integer or null | yes | Done or given up. Epoch milliseconds, or null. |
 
 ### Collaborator
 
