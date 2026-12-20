@@ -79,7 +79,7 @@ The RevenueDot webhook event BILLING_ISSUE means a subscription's renewal paymen
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -169,7 +169,7 @@ The RevenueDot webhook event CANCELLATION means a subscription will not renew, o
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -259,7 +259,7 @@ The RevenueDot webhook event EXPERIMENT_ENROLLMENT means a customer joined an of
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -350,7 +350,7 @@ The RevenueDot webhook event EXPERIMENT_EXPOSURE means a customer in an offering
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -440,7 +440,7 @@ The RevenueDot webhook event EXPIRATION means a customer's access has ended.
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -529,7 +529,7 @@ The RevenueDot webhook event INITIAL_PURCHASE means a customer bought a subscrip
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -618,7 +618,7 @@ The RevenueDot webhook event INVOICE_ISSUANCE is never sent, because RevenueDot 
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -704,7 +704,7 @@ The RevenueDot webhook event NON_RENEWING_PURCHASE means a customer made a one-t
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -793,7 +793,7 @@ The RevenueDot webhook event PRICE_INCREASE_CONSENT_APPROVED means a customer ac
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -882,7 +882,7 @@ The RevenueDot webhook event PRICE_INCREASE_CONSENT_REQUIRED means a store asked
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -971,7 +971,7 @@ The RevenueDot webhook event PRODUCT_CHANGE means a customer switched a subscrip
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -1060,7 +1060,7 @@ The RevenueDot webhook event PURCHASE_REDEEMED means a web purchase was redeemed
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -1149,7 +1149,7 @@ The RevenueDot webhook event REFUND_REVERSED means the store took back a refund,
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -1238,7 +1238,7 @@ The RevenueDot webhook event RENEWAL means a subscription started a new paid per
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -1327,7 +1327,7 @@ The RevenueDot webhook event SUBSCRIBER_ALIAS means a new app user id was linked
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -1415,7 +1415,7 @@ The RevenueDot webhook event SUBSCRIPTION_EXTENDED means a subscription's curren
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -1504,7 +1504,7 @@ The RevenueDot webhook event SUBSCRIPTION_PAUSED means a Google Play subscriptio
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -1593,7 +1593,7 @@ The RevenueDot webhook event TEMPORARY_ENTITLEMENT_GRANT is never sent, because 
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -1679,7 +1679,7 @@ The RevenueDot webhook event TEST is a sample event that RevenueDot sends only w
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -1768,7 +1768,7 @@ The RevenueDot webhook event TRANSFER means a purchase moved from one customer t
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -1856,7 +1856,7 @@ The RevenueDot webhook event UNCANCELLATION means a customer turned auto-renew b
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;
@@ -1945,7 +1945,7 @@ The RevenueDot webhook event VIRTUAL_CURRENCY_TRANSACTION means a customer was c
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;

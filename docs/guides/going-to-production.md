@@ -32,7 +32,7 @@ Work through this list before real customers depend on your server. Run a real s
 - [ ] No secret key (`sk_...`) anywhere in an app.
 
 ## Your backend
-- [ ] Webhooks verify the `X-RevenueCat-Webhook-Signature` HMAC and deduplicate on `event.id`. See [Webhooks](webhooks.md).
+- [ ] Webhooks verify the `X-RevenueDot-Webhook-Signature` HMAC and deduplicate on `event.id`. See [Webhooks](webhooks.md).
 - [ ] A test event reached your backend and was answered 200.
 - [ ] Secret keys used by your backend have only the permissions they need. See [Authentication](../../api/authentication.md).
 - [ ] Failed deliveries are watched: `GET /v2/projects/{project_id}/setup_health` lists failing webhooks.

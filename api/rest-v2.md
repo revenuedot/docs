@@ -6582,7 +6582,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/integrations/webhooks" -H "Auth
 
 `POST /v2/projects/{project_id}/integrations/webhooks` · Auth: secret key or dashboard session · Permissions: `project_configuration:integrations:read_write`
 
-The answer includes `signing_secret` (whsec_...) once. Store it: it verifies the `X-RevenueCat-Webhook-Signature` header. See [Webhooks](../docs/guides/webhooks.md).
+The answer includes `signing_secret` (whsec_...) once. Store it: it verifies the `X-RevenueDot-Webhook-Signature` header (also sent as `X-RevenueCat-Webhook-Signature`). See [Webhooks](../docs/guides/webhooks.md).
 
 **Path parameters**
 

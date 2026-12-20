@@ -38,7 +38,7 @@ The RevenueDot webhook event PURCHASE_REDEEMED means a web purchase was redeemed
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// X-RevenueCat-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
+// X-RevenueDot-Webhook-Signature (also X-RevenueCat-Webhook-Signature): t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">
 function verify(rawBody, header, secret, toleranceSeconds = 300) {
   const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
   if (!m || Math.abs(Date.now() / 1000 - Number(m[1])) > toleranceSeconds) return false;

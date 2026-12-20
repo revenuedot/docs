@@ -8873,7 +8873,7 @@ paths:
       tags:
         - Webhook integrations
       summary: Create a webhook
-      description: "The answer includes `signing_secret` (whsec_...) once. Store it: it verifies the `X-RevenueCat-Webhook-Signature` header. See [Webhooks](../docs/guides/webhooks.md)."
+      description: "The answer includes `signing_secret` (whsec_...) once. Store it: it verifies the `X-RevenueDot-Webhook-Signature` header (also sent as `X-RevenueCat-Webhook-Signature`). See [Webhooks](../docs/guides/webhooks.md)."
       security:
         - secretApiKey: []
         - dashboardSession: []
@@ -50083,7 +50083,7 @@ paths:
                           type:
                             - string
                             - "null"
-                          description: X-RevenueCat-Webhook-Signature of this attempt.
+                          description: X-RevenueDot-Webhook-Signature of this attempt (also sent as X-RevenueCat-Webhook-Signature).
                       required:
                         - attempted_at
                         - response_status
@@ -58159,12 +58159,19 @@ webhooks:
       summary: INITIAL_PURCHASE
       description: The first purchase of a subscription, including a free trial start.
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -58400,12 +58407,19 @@ webhooks:
       summary: RENEWAL
       description: "A new paid period: a renewal, a trial converting (`is_trial_conversion: true`), a lapsed customer resubscribing, or a recovered billing issue."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -58645,12 +58659,19 @@ webhooks:
       summary: CANCELLATION
       description: "Auto-renew was turned off, or the purchase was refunded. Access continues to `expiration_at_ms` unless it was a refund. A refund has `cancel_reason: CUSTOMER_SUPPORT` and a negative price."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -58935,12 +58956,19 @@ webhooks:
       summary: UNCANCELLATION
       description: Auto-renew was turned back on before the subscription expired.
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -59176,12 +59204,19 @@ webhooks:
       summary: NON_RENEWING_PURCHASE
       description: "A one-time purchase: consumable, non-consumable or lifetime."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -59417,12 +59452,19 @@ webhooks:
       summary: SUBSCRIPTION_PAUSED
       description: A Google Play subscription is scheduled to pause. It will not renew at the end of the period.
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -59664,12 +59706,19 @@ webhooks:
       summary: EXPIRATION
       description: "Access ended: the period ran out, billing retry gave up or the subscription paused."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -59916,12 +59965,19 @@ webhooks:
       summary: BILLING_ISSUE
       description: A renewal charge failed. The store retries; access may continue in a grace period.
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -60163,12 +60219,19 @@ webhooks:
       summary: PRODUCT_CHANGE
       description: "The customer changed product: an upgrade now, or a downgrade or crossgrade scheduled for the next renewal. `product_id` is the old product."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -60408,12 +60471,19 @@ webhooks:
       summary: SUBSCRIPTION_EXTENDED
       description: "The current period got longer without a new payment: an App Store renewal extension or a Google Play deferral."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -60649,12 +60719,19 @@ webhooks:
       summary: REFUND_REVERSED
       description: A refund was reversed and access is back.
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -60890,12 +60967,19 @@ webhooks:
       summary: PRICE_INCREASE_CONSENT_REQUIRED
       description: The store asks the customer to accept a price increase.
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -61034,12 +61118,19 @@ webhooks:
       summary: PRICE_INCREASE_CONSENT_APPROVED
       description: The customer accepted the price increase.
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -61178,12 +61269,19 @@ webhooks:
       summary: TRANSFER
       description: A purchase moved to another customer because that customer restored it (transfer behaviour `transfer` or `transfer_if_no_active`).
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -61293,12 +61391,19 @@ webhooks:
       summary: VIRTUAL_CURRENCY_TRANSACTION
       description: "An in-app currency was credited because a purchase of a granting product was recorded (`source: in_app_purchase`), or because a rewarded ad was verified and a reward rule granted currency (`source: ad_reward`, a RevenueDot extension; `product_id` and `store` are null and `transaction_id` is the ad network's transaction id). Not sent for adjustments made through the API."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -61473,12 +61578,19 @@ webhooks:
       summary: EXPERIMENT_ENROLLMENT
       description: "A customer joined an offering experiment: the first offerings request that enrolled them. Its `app_user_id` is the id that asked for offerings. Sent once per customer and experiment, as a production event with no app, so a webhook set to sandbox only or to one app does not get it. See [Experiments](../docs/guides/experiments.md#webhooks)."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -61573,12 +61685,19 @@ webhooks:
       summary: EXPERIMENT_EXPOSURE
       description: "A customer in a running or paused offering experiment saw a paywall for the first time: the SDK reported a `paywall_impression`, or a `custom_paywall_impression` the app tracks itself, no earlier than a minute before the customer enrolled. Sent once per customer, experiment and environment; `event_timestamp_ms` is when the paywall was seen. Opt-in, as in RevenueCat: sent only to webhooks whose `event_types` names `experiment_exposure`. `iteration_id` and `iteration_number` are always null, because RevenueDot experiments have no iterations. See [Experiments](../docs/guides/experiments.md#webhooks)."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -61717,12 +61836,19 @@ webhooks:
       summary: SUBSCRIBER_ALIAS
       description: "A new app user id joined an existing customer: `logIn` onto an anonymous customer, `logIn` that merged an anonymous customer into an existing one, Android's alias call, or a restore that merged two customers. RevenueCat deprecated this event and sends it only to older projects, so RevenueDot delivers it only to webhooks whose `event_types` filter names `subscriber_alias`; it always appears in the customer's event history."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -61837,12 +61963,19 @@ webhooks:
       summary: PURCHASE_REDEEMED
       description: "A web purchase was redeemed in the app through a redemption link (`POST /v1/subscribers/redeem_purchase`): the anonymous customer who paid on the web was merged into the app user. Fields follow RevenueCat's sample; `app_user_id` is added so analytics tools know who it is. See [Redemption links](../docs/guides/redemption-links.md)."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -61976,12 +62109,19 @@ webhooks:
       summary: FUNNEL_VIEWED
       description: "RevenueDot type. A visitor opened a published funnel. Opt-in: sent only to webhooks and integrations whose `event_types` names `funnel_viewed`. `app_user_id` is null unless the page URL had `?app_user_id=`. See [Funnels](../docs/guides/funnels.md)."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -62163,12 +62303,19 @@ webhooks:
       summary: FUNNEL_STEP_COMPLETED
       description: "RevenueDot type. A visitor finished a funnel step, with the answer for a question (an email step's answer is `provided`, never the address). Opt-in: `funnel_step_completed`."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -62348,12 +62495,19 @@ webhooks:
       summary: FUNNEL_PURCHASE
       description: "RevenueDot type. A funnel's checkout was paid. `app_user_id` is the buyer's (anonymous unless the page had one) and `product_id` the Stripe price. Opt-in: `funnel_purchase`."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -62535,12 +62689,19 @@ webhooks:
       summary: PAYWALL_IMPRESSION
       description: "A paywall was shown (RevenueDot type; the SDK reports it to `POST /v1/events`). Opt-in: sent only to webhooks and integrations whose `event_types` names `paywall_impression`. RevenueCat sends paywall events to Amplitude, Mixpanel, PostHog and Segment only, not to webhooks. See [Integrations](../docs/guides/integrations.md#paywall-events)."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -62747,12 +62908,19 @@ webhooks:
       summary: PAYWALL_CLOSE
       description: "The customer closed a paywall. Opt-in: `paywall_close`."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -62959,12 +63127,19 @@ webhooks:
       summary: PAYWALL_CANCEL
       description: "The customer dismissed the store's payment sheet on a paywall. Opt-in: `paywall_cancel`."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -63171,12 +63346,19 @@ webhooks:
       summary: PAYWALL_EXIT_OFFER
       description: "An exit offer was shown when the customer left a paywall. Opt-in: `paywall_exit_offer`."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -63385,12 +63567,19 @@ webhooks:
       summary: PAYWALL_COMPONENT_INTERACTED
       description: "The customer changed a paywall control: a tab, package, button or sheet. Opt-in: `paywall_component_interacted`."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -63604,12 +63793,19 @@ webhooks:
       summary: PAYWALL_PURCHASE_INITIATED
       description: "The customer started a purchase from a paywall. A RevenueDot addition: RevenueCat does not forward it. Opt-in: `paywall_purchase_initiated`."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -63818,12 +64014,19 @@ webhooks:
       summary: PAYWALL_PURCHASE_ERROR
       description: "A purchase started from a paywall failed. A RevenueDot addition: RevenueCat does not forward it. Opt-in: `paywall_purchase_error`."
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
@@ -64034,12 +64237,19 @@ webhooks:
       summary: TEST
       description: Sent by the dashboard's "Send test event" or `POST .../integrations/webhooks/{id}/test`. Shaped like a purchase, for no real customer, so it never carries `experiments`.
       parameters:
-        - name: X-RevenueCat-Webhook-Signature
+        - name: X-RevenueDot-Webhook-Signature
           in: header
           required: true
           schema:
             type: string
           description: "`t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the webhook's signing secret>`. Signed again on every attempt."
+          example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
+        - name: X-RevenueCat-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: The same value as `X-RevenueDot-Webhook-Signature`, kept for handlers written for this name.
           example: t=1790800914,v1=0a1552334e825926036f7efe21527800ea45caa63eca523c6120c6da9041ef99
         - name: Authorization
           in: header
