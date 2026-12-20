@@ -9239,7 +9239,7 @@ Example 200 response:
 
 `POST /v2/projects/{project_id}/import/apps/{app_id}/public_key` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
 
-Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store.
+Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store, and no other app may use the key, current or legacy. The key it replaces keeps working as a legacy key. Sending a key the app already keeps as a legacy key changes nothing, so re-running the importer never undoes a key you issued.
 
 **Path parameters**
 
@@ -13319,6 +13319,7 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `environment` | `production`, `sandbox` | yes |  |
 | `app_id` | string | yes |  |
 | `created_at` | integer | yes | Creation time. Epoch milliseconds. |
+| `legacy` | boolean | no | RevenueDot extension: an earlier key that still works for builds that ship it. |
 
 ### Purchase
 
@@ -13493,6 +13494,7 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `last_forward.at` | integer | no |  |
 | `track_new_purchases` | boolean | no | Apply notifications about purchases this server has never seen. |
 | `allow_unsigned_receipts` | boolean | no | Accept StoreKit 1 receipts without the in-app purchase key. Development only. |
+| `allow_xcode_storekit1_receipts` | boolean | no | Accept StoreKit 1 test receipts from Xcode that verify against a certificate in xcode_certificate. Development only: every copy of Xcode can sign them. |
 | `credentials` | object | yes |  |
 | `credentials.subscription_key` | object | no |  |
 | `credentials.subscription_key.configured` | boolean | no |  |

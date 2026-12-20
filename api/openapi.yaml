@@ -5033,7 +5033,7 @@ paths:
       summary: Update an app and its store credentials
       description: |-
         Send only the store object of the app's own type. A field set to null removes that credential; other values replace it.
-        RevenueDot extensions in the store object: `notification_forward_url` (copy store notifications to another URL, for example RevenueCat during a dual run; null or "" turns it off), `track_new_purchases`, `allow_unsigned_receipts`, `xcode_certificate`, `app_apple_id`, `pubsub_audience`, `pubsub_service_account`; Amazon `shared_secret`, `sns_topic_arn`; Stripe `stripe_secret_key`, `stripe_webhook_secret`, `stripe_account_id`, `app_user_id_source` (metadata, customer_id, anonymous), `app_user_id_metadata_key`, `register_on` (invoice_paid, invoice_created); Paddle `paddle_webhook_secret`, `app_user_id_source` (custom_data, anonymous), `app_user_id_custom_data_key`; Galaxy Store `galaxy_iap_public_key`. See [App Store setup](../docs/guides/app-store.md), [Google Play setup](../docs/guides/google-play.md), [Amazon Appstore setup](../docs/guides/amazon-appstore.md), [Stripe setup](../docs/guides/stripe.md), [Paddle setup](../docs/guides/paddle.md), [Roku setup](../docs/guides/roku.md) and [Galaxy Store setup](../docs/guides/galaxy-store.md).
+        RevenueDot extensions in the store object: `notification_forward_url` (copy store notifications to another URL, for example RevenueCat during a dual run; null or "" turns it off), `track_new_purchases`, `allow_unsigned_receipts`, `allow_xcode_storekit1_receipts`, `xcode_certificate`, `app_apple_id`, `pubsub_audience`, `pubsub_service_account`; Amazon `shared_secret`, `sns_topic_arn`; Stripe `stripe_secret_key`, `stripe_webhook_secret`, `stripe_account_id`, `app_user_id_source` (metadata, customer_id, anonymous), `app_user_id_metadata_key`, `register_on` (invoice_paid, invoice_created); Paddle `paddle_webhook_secret`, `app_user_id_source` (custom_data, anonymous), `app_user_id_custom_data_key`; Galaxy Store `galaxy_iap_public_key`. See [App Store setup](../docs/guides/app-store.md), [Google Play setup](../docs/guides/google-play.md), [Amazon Appstore setup](../docs/guides/amazon-appstore.md), [Stripe setup](../docs/guides/stripe.md), [Paddle setup](../docs/guides/paddle.md), [Roku setup](../docs/guides/roku.md) and [Galaxy Store setup](../docs/guides/galaxy-store.md).
       security:
         - secretApiKey: []
         - dashboardSession: []
@@ -5130,7 +5130,8 @@ paths:
       operationId: listPublicApiKeys
       tags:
         - Apps
-      summary: Get an app's public SDK key
+      summary: Get an app's public SDK keys
+      description: "The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`, id `pk_<app>_<last 8 characters of the key>`): earlier keys that still work for builds that ship them. Most apps have one key."
       security:
         - secretApiKey: []
         - dashboardSession: []
@@ -5139,7 +5140,7 @@ paths:
         - $ref: "#/components/parameters/AppId"
       responses:
         "200":
-          description: One key.
+          description: The current key, then any legacy keys.
           content:
             application/json:
               schema:
@@ -5174,6 +5175,7 @@ paths:
                     environment: sandbox
                     app_id: appvnrm0a5h
                     created_at: 1790800900758
+                    legacy: false
                 next_page: null
                 url: /v2/projects/proj18pzzkao/apps/appvnrm0a5h/public_api_keys
         "401":
@@ -5185,6 +5187,45 @@ paths:
       x-source: routes/v2/apps.ts
       x-scopes:
         - project_configuration:apps:read
+    post:
+      operationId: createPublicApiKey
+      tags:
+        - Apps
+      summary: Issue a new public SDK key
+      description: Gives the app a new public SDK key for the builds you ship next. The key it replaces keeps working as a legacy key, so app versions already in users' hands keep their purchases. Use it after the importer kept a RevenueCat key, so new builds carry a RevenueDot key. An app keeps its 20 newest legacy keys.
+      security:
+        - secretApiKey: []
+        - dashboardSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - $ref: "#/components/parameters/AppId"
+      responses:
+        "201":
+          description: The new key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicApiKey"
+              example:
+                object: public_api_key
+                id: pk_appvnrm0a5h
+                key: appl_3f9c2b7e41d84a06b5e1c9d27a8f4e10
+                environment: production
+                app_id: appvnrm0a5h
+                created_at: 1790800900758
+                legacy: false
+        "401":
+          $ref: "#/components/responses/V2Error401"
+        "403":
+          $ref: "#/components/responses/V2Error403"
+        "404":
+          $ref: "#/components/responses/V2Error404"
+        "409":
+          $ref: "#/components/responses/V2Error409"
+      x-source: routes/v2/apps.ts
+      x-scopes:
+        - project_configuration:apps:read_write
+      x-revenuedot-extension: true
   /v2/projects/{project_id}/products:
     get:
       operationId: listProducts
@@ -51160,7 +51201,7 @@ paths:
       tags:
         - Migration import
       summary: Keep an app's existing SDK key
-      description: Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store.
+      description: Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store, and no other app may use the key, current or legacy. The key it replaces keeps working as a legacy key. Sending a key the app already keeps as a legacy key changes nothing, so re-running the importer never undoes a key you issued.
       security:
         - secretApiKey: []
         - dashboardSession: []
@@ -65032,6 +65073,9 @@ components:
           type: integer
           format: int64
           description: Creation time. Epoch milliseconds.
+        legacy:
+          type: boolean
+          description: "RevenueDot extension: an earlier key that still works for builds that ship it."
       required:
         - object
         - id
@@ -66538,6 +66582,9 @@ components:
         allow_unsigned_receipts:
           type: boolean
           description: Accept StoreKit 1 receipts without the in-app purchase key. Development only.
+        allow_xcode_storekit1_receipts:
+          type: boolean
+          description: "Accept StoreKit 1 test receipts from Xcode that verify against a certificate in xcode_certificate. Development only: every copy of Xcode can sign them."
         credentials:
           type: object
           properties:

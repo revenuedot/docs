@@ -814,7 +814,7 @@ Every purchase and every event carries an **environment**: `sandbox` or `product
 | Source | Environment |
 |---|---|
 | App Store sandbox accounts and TestFlight | `sandbox` (from Apple's signed transaction) |
-| StoreKit testing in Xcode | `sandbox`, accepted only when the app has the StoreKit test certificate (`xcode_certificate`) |
+| StoreKit testing in Xcode | `sandbox`, accepted only when the app has the StoreKit test certificate (`xcode_certificate`); StoreKit 1 receipts also need `allow_xcode_storekit1_receipts` |
 | Google Play license testers and test tracks | `sandbox` (Google's test purchase flag) |
 | The RevenueDot [Test Store](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/test-store.md) (`test_` keys) | always `sandbox` |
 | Real purchases | `production` |
@@ -2315,7 +2315,8 @@ Set these in the app's `app_store` object with `POST /v2/projects/{project_id}/a
 | `notification_forward_url` | Copies each notification, byte for byte, to another URL, such as RevenueCat's during a [dual run](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/dual-run.md). `null` turns it off |
 | `track_new_purchases` | `true`: apply notifications about purchases RevenueDot has never seen. Useful during a migration |
 | `app_apple_id` | Your app's Apple ID (a number). Production notifications for another app ID are refused |
-| `xcode_certificate` | The StoreKit test certificate exported from Xcode (PEM). Lets RevenueDot accept purchases made with a StoreKit configuration file in the simulator. See [sandbox testing](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/sandbox-testing.md) |
+| `xcode_certificate` | Xcode's StoreKit test certificates (one or more PEM). Lets RevenueDot accept purchases made with a StoreKit configuration file in the simulator. See [sandbox testing](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/sandbox-testing.md) |
+| `allow_xcode_storekit1_receipts` | Development only: accept StoreKit 1 test receipts from Xcode. Every copy of Xcode can sign them, so never turn it on for an app that sells |
 | `allow_unsigned_receipts` | Development only: accept StoreKit 1 receipts without the In-App Purchase key |
 | `app_store_connect_api_key`, `_id`, `_issuer`, `app_store_connect_vendor_number` | A separate App Store Connect API key with the App Manager role. Used to [import your products](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/import-products.md) and to create products in App Store Connect (below) |
 | `shared_secret` | The legacy app-specific shared secret. Stored but not used: RevenueDot does not call Apple's deprecated verifyReceipt endpoint |
@@ -4448,14 +4449,16 @@ Store test purchases work against RevenueDot the same way they work in productio
 ## StoreKit testing in Xcode
 Purchases made with a StoreKit configuration file in Xcode are signed by Xcode, not Apple, so RevenueDot refuses them unless the app holds Xcode's certificate:
 
-1. In Xcode, open the `.storekit` file and choose **Editor → Save Public Certificate**.
-2. Save the certificate on the app as `xcode_certificate` (PEM or base64 DER), in the dashboard under **More settings → StoreKit testing in Xcode**, or with the API:
+1. Get the certificate that signs your app's test purchases:
+   - **StoreKit 2** (the SDK's default): each simulator signs with its own "StoreKit Testing in Xcode" certificate. It is the root (last) certificate in the `x5c` header of a test transaction's JWS (`Transaction.latest(for:)?.jwsRepresentation`).
+   - **StoreKit 1** (your own `SKPaymentQueue` code, with the SDK set to `purchasesAreCompletedBy: .myApp, storeKitVersion: .storeKit1`): the SDK posts the app receipt, which Xcode signs with its "StoreKit" certificate. In Xcode, open the `.storekit` file and choose **Editor → Save Public Certificate**. That certificate ships inside every copy of Xcode, so anyone with Xcode can sign a receipt for any app: RevenueDot accepts these receipts only when the app also has `allow_xcode_storekit1_receipts` set to `true`. Turn it on only while you test, never on an app that sells.
+2. Save the certificate on the app as `xcode_certificate` (one or more PEM certificates, one after the other, or one base64 DER), in the dashboard under **More settings → StoreKit testing in Xcode**, or with the API:
    ```bash
    curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID" \
      -H "Authorization: Bearer $SECRET_KEY" -H "Content-Type: application/json" \
      -d "$(jq -n --rawfile cert StoreKitTestCertificate.pem '{app_store: {xcode_certificate: $cert}}')"
    ```
-3. Buy in the simulator. RevenueDot trusts the local transactions and does not call Apple for them.
+3. Buy in the simulator. RevenueDot trusts the local transactions, records them as sandbox, and does not call Apple for them.
 
 ## Google Play license testers
 1. In Play Console, add testers under **Setup → License testing**, and publish the app to an internal test track.
@@ -9431,7 +9434,7 @@ In **proxy mode** you add a few lines: set the proxy URL before `configure`, tur
 | Flutter web | Does not work | Works |
 | Proxy URL | Required: `https://api.revenuedot.app` for RevenueDot Cloud, or your own server | Not needed for RevenueDot Cloud (the default host); required when you self-host |
 
-**Keys:** if you ran the [importer](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/importer.md), each app keeps its RevenueCat public key, so the `apiKey` lines below stay as they are. Otherwise use the keys RevenueDot shows for each app.
+**Keys:** if you ran the [importer](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/importer.md), each app keeps its RevenueCat public key, so the `apiKey` lines below stay as they are. Otherwise use the keys RevenueDot shows for each app. To ship a RevenueDot key instead, issue one with [`POST /v2/projects/{project_id}/apps/{app_id}/public_api_keys`](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#apps): the RevenueCat key keeps working as a legacy key for builds already in users' hands.
 
 **Sync once:** `syncPurchases()` sends the device's store purchases to RevenueDot, so current subscribers keep access even where their history was not imported. On Google Play it also delivers any purchase token the importer could not find. Call it once, on the first launch after the update.
 
@@ -9808,7 +9811,7 @@ One RevenueDot server answers every API below on one port. The reference is gene
 |---|---|---|---|---|
 | SDK endpoints and store notifications | `/v1/...`, `/rcbilling/...` | public app key | 75 | [SDK endpoints](https://raw.githubusercontent.com/revenuedot/docs/main/api/sdk-endpoints.md) |
 | REST API v1 | `/v1/subscribers/...` | secret key | 10 | [REST API v1](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v1.md) |
-| REST API v2 | `/v2/projects/...` | secret key or dashboard session | 184 | [REST API v2](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md) |
+| REST API v2 | `/v2/projects/...` | secret key or dashboard session | 185 | [REST API v2](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md) |
 | RevenueDot extensions | `/v2/...`, `/auth/...`, `/oauth/...`, `/pay/...` | secret key, session or none | 302 | [Extensions](https://raw.githubusercontent.com/revenuedot/docs/main/api/extensions.md) |
 | RevenueDot Enterprise | `/v2/enterprise`, `/v2/organizations/...`, `/sso/...`, `/scim/v2/...` | session, SCIM token or none | 65 | [Enterprise](https://raw.githubusercontent.com/revenuedot/docs/main/api/enterprise.md) |
 | Webhooks (sent by RevenueDot) | your URL | HMAC signature | 30 event types | [Webhook events](https://raw.githubusercontent.com/revenuedot/docs/main/api/webhook-events.md) |
@@ -14077,10 +14080,10 @@ RevenueDot-only endpoints are on [Extensions](https://raw.githubusercontent.com/
 
 Base URL: your server, for example `http://localhost:8787` or `https://revenuedot.example.com`. The examples read `REVENUEDOT_URL`, `PUBLIC_KEY`, `SECRET_KEY` and `PROJECT_ID` from your shell.
 
-## Operations on this page (184)
+## Operations on this page (185)
 
 - **Projects**: [List projects](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-projects), [Create a project](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-a-project)
-- **Apps**: [List apps](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-apps), [Create an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-an-app), [Get an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-app), [Update an app and its store credentials](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#update-an-app-and-its-store-credentials), [Delete an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#delete-an-app), [Get an app's public SDK key](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-apps-public-sdk-key), [Get a StoreKit configuration file](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-a-storekit-configuration-file), [Issue a subscriber access token](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#issue-a-subscriber-access-token), [List the products in the app's store](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-the-products-in-the-apps-store), [Import products from the app's store](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#import-products-from-the-apps-store), [Import subscribers from Apple](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#import-subscribers-from-apple), [List imports from Apple](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-imports-from-apple), [Import purchases from Apple by transaction id](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#import-purchases-from-apple-by-transaction-id)
+- **Apps**: [List apps](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-apps), [Create an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-an-app), [Get an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-app), [Update an app and its store credentials](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#update-an-app-and-its-store-credentials), [Delete an app](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#delete-an-app), [Get an app's public SDK keys](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-apps-public-sdk-keys), [Issue a new public SDK key](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#issue-a-new-public-sdk-key), [Get a StoreKit configuration file](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-a-storekit-configuration-file), [Issue a subscriber access token](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#issue-a-subscriber-access-token), [List the products in the app's store](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-the-products-in-the-apps-store), [Import products from the app's store](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#import-products-from-the-apps-store), [Import subscribers from Apple](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#import-subscribers-from-apple), [List imports from Apple](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-imports-from-apple), [Import purchases from Apple by transaction id](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#import-purchases-from-apple-by-transaction-id)
 - **Products**: [List products](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-products), [Create a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-a-product), [Get a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-a-product), [Update a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#update-a-product), [Delete a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#delete-a-product), [List a product's prices](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-a-products-prices), [List a product's prices (old path)](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-a-products-prices-old-path), [Add Test Store prices](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#add-test-store-prices), [Change a Test Store price](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#change-a-test-store-price), [Remove a Test Store price](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#remove-a-test-store-price), [Archive a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#archive-a-product), [Unarchive a product](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#unarchive-a-product), [Create the product in its store](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-the-product-in-its-store)
 - **Entitlements**: [List entitlements](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-entitlements), [Create an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-an-entitlement), [Get an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-entitlement), [Rename an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#rename-an-entitlement), [Delete an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#delete-an-entitlement), [Archive an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#archive-an-entitlement), [Unarchive an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#unarchive-an-entitlement), [List an entitlement's products](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-an-entitlements-products), [Attach products to an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#attach-products-to-an-entitlement), [Detach products from an entitlement](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#detach-products-from-an-entitlement)
 - **Offerings**: [List offerings](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#list-offerings), [Create an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#create-an-offering), [Get an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#get-an-offering), [Update an offering or make it current](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#update-an-offering-or-make-it-current), [Delete an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#delete-an-offering), [Duplicate an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#duplicate-an-offering), [Archive an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#archive-an-offering), [Unarchive an offering](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#unarchive-an-offering)
@@ -14284,7 +14287,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID" -H "Authorization
 `POST /v2/projects/{project_id}/apps/{app_id}` · Auth: secret key or dashboard session · Permissions: `project_configuration:apps:read_write`
 
 Send only the store object of the app's own type. A field set to null removes that credential; other values replace it.
-RevenueDot extensions in the store object: `notification_forward_url` (copy store notifications to another URL, for example RevenueCat during a dual run; null or "" turns it off), `track_new_purchases`, `allow_unsigned_receipts`, `xcode_certificate`, `app_apple_id`, `pubsub_audience`, `pubsub_service_account`; Amazon `shared_secret`, `sns_topic_arn`; Stripe `stripe_secret_key`, `stripe_webhook_secret`, `stripe_account_id`, `app_user_id_source` (metadata, customer_id, anonymous), `app_user_id_metadata_key`, `register_on` (invoice_paid, invoice_created); Paddle `paddle_webhook_secret`, `app_user_id_source` (custom_data, anonymous), `app_user_id_custom_data_key`; Galaxy Store `galaxy_iap_public_key`. See [App Store setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md), [Google Play setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/google-play.md), [Amazon Appstore setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/amazon-appstore.md), [Stripe setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/stripe.md), [Paddle setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/paddle.md), [Roku setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/roku.md) and [Galaxy Store setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/galaxy-store.md).
+RevenueDot extensions in the store object: `notification_forward_url` (copy store notifications to another URL, for example RevenueCat during a dual run; null or "" turns it off), `track_new_purchases`, `allow_unsigned_receipts`, `allow_xcode_storekit1_receipts`, `xcode_certificate`, `app_apple_id`, `pubsub_audience`, `pubsub_service_account`; Amazon `shared_secret`, `sns_topic_arn`; Stripe `stripe_secret_key`, `stripe_webhook_secret`, `stripe_account_id`, `app_user_id_source` (metadata, customer_id, anonymous), `app_user_id_metadata_key`, `register_on` (invoice_paid, invoice_created); Paddle `paddle_webhook_secret`, `app_user_id_source` (custom_data, anonymous), `app_user_id_custom_data_key`; Galaxy Store `galaxy_iap_public_key`. See [App Store setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md), [Google Play setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/google-play.md), [Amazon Appstore setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/amazon-appstore.md), [Stripe setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/stripe.md), [Paddle setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/paddle.md), [Roku setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/roku.md) and [Galaxy Store setup](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/galaxy-store.md).
 
 **Path parameters**
 
@@ -14359,9 +14362,11 @@ Example 200 response:
 }
 ```
 
-### Get an app's public SDK key
+### Get an app's public SDK keys
 
 `GET /v2/projects/{project_id}/apps/{app_id}/public_api_keys` · Auth: secret key or dashboard session · Permissions: `project_configuration:apps:read`
+
+The app's current key first, then its legacy keys (RevenueDot extension, `legacy: true`, id `pk_<app>_<last 8 characters of the key>`): earlier keys that still work for builds that ship them. Most apps have one key.
 
 **Path parameters**
 
@@ -14378,7 +14383,7 @@ curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/public_api_keys" -
 
 **Responses**
 
-- **200**: One key. Returns a list of [PublicApiKey](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#publicapikey).
+- **200**: The current key, then any legacy keys. Returns a list of [PublicApiKey](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#publicapikey).
 - **401**: No API key, or an unknown one. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
 - **403**: The key lacks a permission, or a public key was used. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
 - **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
@@ -14395,11 +14400,53 @@ Example 200 response:
       "key": "test_ea5120a23e7b9626f8eff225a627762c",
       "environment": "sandbox",
       "app_id": "appvnrm0a5h",
-      "created_at": 1790800900758
+      "created_at": 1790800900758,
+      "legacy": false
     }
   ],
   "next_page": null,
   "url": "/v2/projects/proj18pzzkao/apps/appvnrm0a5h/public_api_keys"
+}
+```
+
+### Issue a new public SDK key
+
+`POST /v2/projects/{project_id}/apps/{app_id}/public_api_keys` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
+
+Gives the app a new public SDK key for the builds you ship next. The key it replaces keeps working as a legacy key, so app versions already in users' hands keep their purchases. Use it after the importer kept a RevenueCat key, so new builds carry a RevenueDot key. An app keeps its 20 newest legacy keys.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+
+**Example request**
+
+```bash
+curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/public_api_keys" -H "Authorization: Bearer $SECRET_KEY"
+```
+
+**Responses**
+
+- **201**: The new key. Returns [PublicApiKey](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#publicapikey).
+- **401**: No API key, or an unknown one. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+- **409**: It already exists, or it conflicts with another object. Returns [V2Error](https://raw.githubusercontent.com/revenuedot/docs/main/api/rest-v2.md#v2error).
+
+Example 201 response:
+
+```json
+{
+  "object": "public_api_key",
+  "id": "pk_appvnrm0a5h",
+  "key": "appl_3f9c2b7e41d84a06b5e1c9d27a8f4e10",
+  "environment": "production",
+  "app_id": "appvnrm0a5h",
+  "created_at": 1790800900758,
+  "legacy": false
 }
 ```
 
@@ -21910,6 +21957,7 @@ Counts and totals carry only `value`. The control has no `lift` or `chance_to_be
 | `environment` | `production`, `sandbox` | yes |  |
 | `app_id` | string | yes |  |
 | `created_at` | integer | yes | Creation time. Epoch milliseconds. |
+| `legacy` | boolean | no | RevenueDot extension: an earlier key that still works for builds that ship it. |
 
 ### Purchase
 
@@ -31282,7 +31330,7 @@ Example 200 response:
 
 `POST /v2/projects/{project_id}/import/apps/{app_id}/public_key` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
 
-Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store.
+Sets the app's public key to the one your shipped app binaries already send (appl_..., goog_...), so old app versions work against RevenueDot. The prefix must match the app's store, and no other app may use the key, current or legacy. The key it replaces keeps working as a legacy key. Sending a key the app already keeps as a legacy key changes nothing, so re-running the importer never undoes a key you issued.
 
 **Path parameters**
 
@@ -35362,6 +35410,7 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `environment` | `production`, `sandbox` | yes |  |
 | `app_id` | string | yes |  |
 | `created_at` | integer | yes | Creation time. Epoch milliseconds. |
+| `legacy` | boolean | no | RevenueDot extension: an earlier key that still works for builds that ship it. |
 
 ### Purchase
 
@@ -35536,6 +35585,7 @@ One screen of a funnel. Every step has `id` (1-40 lower-case letters, digits, `-
 | `last_forward.at` | integer | no |  |
 | `track_new_purchases` | boolean | no | Apply notifications about purchases this server has never seen. |
 | `allow_unsigned_receipts` | boolean | no | Accept StoreKit 1 receipts without the in-app purchase key. Development only. |
+| `allow_xcode_storekit1_receipts` | boolean | no | Accept StoreKit 1 test receipts from Xcode that verify against a certificate in xcode_certificate. Development only: every copy of Xcode can sign them. |
 | `credentials` | object | yes |  |
 | `credentials.subscription_key` | object | no |  |
 | `credentials.subscription_key.configured` | boolean | no |  |
@@ -42437,7 +42487,7 @@ The purchases SDK raises invalidReceiptError (code 8) when the backend rejects t
 ## Fix
 
 1. Compare the app's `bundle_id` or `package_name` on the server with the build you test.
-2. For StoreKit testing in Xcode, add the public certificate from your `.storekit` file as the app's `xcode_certificate` credential.
+2. For StoreKit testing in Xcode, save the certificate that signs your test purchases as the app's `xcode_certificate` credential: the x5c root of a test transaction's JWS for StoreKit 2, or the `.storekit` file's public certificate for StoreKit 1 receipts, which also need `allow_xcode_storekit1_receipts`.
 3. Read the server message in the underlying error; the 7103 message names the cause.
 4. Run the credential check on the app page: a wrong App Store key or Google service account is a server setup problem, not a bad receipt.
 
@@ -50673,8 +50723,8 @@ Sandbox transactions are signed by Apple, so RevenueDot verifies them like produ
 ## StoreKit testing in Xcode
 Xcode signs local test transactions with its own certificate, not Apple's ([Apple docs](https://developer.apple.com/documentation/xcode/setting-up-storekit-testing-in-xcode)). RevenueDot refuses them with code 7103 until you give it that certificate:
 
-1. Open your `.storekit` configuration file in Xcode and choose **Editor → Save Public Certificate**.
-2. Store the certificate on the app as the `xcode_certificate` credential. PEM text or base64 DER both work:
+1. Get the certificate that signs your test purchases. For StoreKit 2 (the SDK's default) it is the root certificate in the `x5c` header of a test transaction's JWS; each simulator has its own. For StoreKit 1 receipts it is Xcode's "StoreKit" certificate from **Editor → Save Public Certificate** in the `.storekit` editor, and the app also needs `allow_xcode_storekit1_receipts` set to `true`, because every copy of Xcode can sign those receipts ([sandbox testing](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/sandbox-testing.md#storekit-testing-in-xcode)).
+2. Store the certificate on the app as the `xcode_certificate` credential. PEM text (one or more certificates) or base64 DER works:
    ```bash
    CERT=$(base64 < StoreKitTestCertificate.cer | tr -d '\n')
    curl -s -X POST http://localhost:8787/v2/projects/$PROJECT_ID/apps/$APP_ID \
