@@ -9200,6 +9200,7 @@ Google subscriptions without `purchase_token` are keyed `needs_token_refresh:<or
 | `customers[].purchases[].country` | string or null | no |  |
 | `emit_events` | boolean | no | Default false. |
 | `resolve_store_ids` | boolean | no | Default true: use the app's store credentials to confirm Apple ids and find Google tokens. |
+| `keep_app_users` | boolean | no | Default false: a subscription or purchase another customer holds moves to the imported customer. True keeps it with a holder an app has used; only a customer no app ever used gives it up. |
 
 **Example request**
 

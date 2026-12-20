@@ -692,6 +692,7 @@ Google subscriptions without \`purchase_token\` are keyed \`needs_token_refresh:
           }, ["store", "product_identifier", "purchased_at", "store_purchase_identifier"])),
         }, ["id"]), { minItems: 1, maxItems: 100 }),
         emit_events: bool("Default false."), resolve_store_ids: bool("Default true: use the app's store credentials to confirm Apple ids and find Google tokens."),
+        keep_app_users: bool("Default false: a subscription or purchase another customer holds moves to the imported customer. True keeps it with a holder an app has used; only a customer no app ever used gives it up."),
       }, ["customers"]), { customers: [{ id: "imported_1", aliases: ["$RCAnonymousID:0f1e2d"], first_seen_at: 1735689600000, attributes: [{ name: "$email", value: "ana@example.com" }], subscriptions: [{ store: "test_store", app_id: "appvnrm0a5h", product_identifier: "pro_annual", starts_at: 1735689600000, current_period_starts_at: 1767225600000, current_period_ends_at: 1798761600000, status: "active", auto_renewal_status: "will_renew", store_subscription_identifier: "test_1767225600000_imported" }] }] }),
       responses: { 200: ok("A report per customer.", ref("ImportResult"), { object: "import_result", emit_events: false, customers: [{ id: "imported_1", status: "created", subscriptions: 1, purchases: 0, needs_token_refresh: 0, notes: [] }] }), ...v2Errors(400, 401, 403, 404) } }),
   },
