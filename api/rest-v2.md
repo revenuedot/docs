@@ -13,10 +13,10 @@ RevenueDot-only endpoints are on [Extensions](extensions.md).
 
 Base URL: your server, for example `http://localhost:8787` or `https://revenuedot.example.com`. The examples read `REVENUEDOT_URL`, `PUBLIC_KEY`, `SECRET_KEY` and `PROJECT_ID` from your shell.
 
-## Operations on this page (185)
+## Operations on this page (187)
 
 - **Projects**: [List projects](#list-projects), [Create a project](#create-a-project)
-- **Apps**: [List apps](#list-apps), [Create an app](#create-an-app), [Get an app](#get-an-app), [Update an app and its store credentials](#update-an-app-and-its-store-credentials), [Delete an app](#delete-an-app), [Get an app's public SDK keys](#get-an-apps-public-sdk-keys), [Issue a new public SDK key](#issue-a-new-public-sdk-key), [Get a StoreKit configuration file](#get-a-storekit-configuration-file), [Issue a subscriber access token](#issue-a-subscriber-access-token), [List the products in the app's store](#list-the-products-in-the-apps-store), [Import products from the app's store](#import-products-from-the-apps-store), [Import subscribers from Apple](#import-subscribers-from-apple), [List imports from Apple](#list-imports-from-apple), [Import purchases from Apple by transaction id](#import-purchases-from-apple-by-transaction-id)
+- **Apps**: [List apps](#list-apps), [Create an app](#create-an-app), [Get an app](#get-an-app), [Update an app and its store credentials](#update-an-app-and-its-store-credentials), [Delete an app](#delete-an-app), [Get an app's public SDK keys](#get-an-apps-public-sdk-keys), [Issue a new public SDK key](#issue-a-new-public-sdk-key), [Get a StoreKit configuration file](#get-a-storekit-configuration-file), [Issue a subscriber access token](#issue-a-subscriber-access-token), [List the products in the app's store](#list-the-products-in-the-apps-store), [Import products from the app's store](#import-products-from-the-apps-store), [Import subscribers from Apple](#import-subscribers-from-apple), [List imports from Apple](#list-imports-from-apple), [Import purchases from Apple by transaction id](#import-purchases-from-apple-by-transaction-id), [Get the App Store audit](#get-the-app-store-audit), [Run the App Store audit now](#run-the-app-store-audit-now)
 - **Products**: [List products](#list-products), [Create a product](#create-a-product), [Get a product](#get-a-product), [Update a product](#update-a-product), [Delete a product](#delete-a-product), [List a product's prices](#list-a-products-prices), [List a product's prices (old path)](#list-a-products-prices-old-path), [Add Test Store prices](#add-test-store-prices), [Change a Test Store price](#change-a-test-store-price), [Remove a Test Store price](#remove-a-test-store-price), [Archive a product](#archive-a-product), [Unarchive a product](#unarchive-a-product), [Create the product in its store](#create-the-product-in-its-store)
 - **Entitlements**: [List entitlements](#list-entitlements), [Create an entitlement](#create-an-entitlement), [Get an entitlement](#get-an-entitlement), [Rename an entitlement](#rename-an-entitlement), [Delete an entitlement](#delete-an-entitlement), [Archive an entitlement](#archive-an-entitlement), [Unarchive an entitlement](#unarchive-an-entitlement), [List an entitlement's products](#list-an-entitlements-products), [Attach products to an entitlement](#attach-products-to-an-entitlement), [Detach products from an entitlement](#detach-products-from-an-entitlement)
 - **Offerings**: [List offerings](#list-offerings), [Create an offering](#create-an-offering), [Get an offering](#get-an-offering), [Update an offering or make it current](#update-an-offering-or-make-it-current), [Delete an offering](#delete-an-offering), [Duplicate an offering](#duplicate-an-offering), [Archive an offering](#archive-an-offering), [Unarchive an offering](#unarchive-an-offering)
@@ -803,6 +803,167 @@ Example 200 response:
       "retryable": false
     }
   ]
+}
+```
+
+### Get the App Store audit
+
+`GET /v2/projects/{project_id}/apps/{app_id}/apple_audit` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read`
+
+The app's daily App Store audit: its latest 7 passes, newest first, and what the latest pass left different from Apple. See [the guide](../docs/guides/app-store.md#daily-audit-against-apple).
+
+Once a UTC day every production subscription chain the app stores is read from Apple ([Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)) and compared field by field; chains Apple knows that RevenueDot lacks are imported; each difference is healed from Apple, quietly (no webhook or integration, the chain's missing periods and refunds go into the sales ledger), and read again. `latest.remaining` 0 means RevenueDot holds exactly Apple's state.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+
+**Example request**
+
+```bash
+curl -s "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/apple_audit" -H "Authorization: Bearer $SECRET_KEY"
+```
+
+**Responses**
+
+- **200**: The audit.
+- **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
+
+Example 200 response:
+
+```json
+{
+  "object": "apple_audit",
+  "app_id": "app1a2b3c4d",
+  "latest": {
+    "object": "apple_audit_run",
+    "id": "aar_7d2k9x3m1q8w4c5v",
+    "app_id": "app1a2b3c4d",
+    "day": "2026-12-21",
+    "trigger": "daily",
+    "status": "done",
+    "phase": "done",
+    "checked": 35980,
+    "with_differences": 4,
+    "healed": 4,
+    "remaining": 0,
+    "missing": 1,
+    "missing_imported": 1,
+    "errors": 0,
+    "differences_by_field": {
+      "period_type": 2,
+      "offer_type": 2,
+      "status": 1,
+      "billing_issue": 1,
+      "missing_chain": 1
+    },
+    "apple_calls": 36012,
+    "last_error": null,
+    "created_at": 1797811200000,
+    "started_at": 1797811260000,
+    "finished_at": 1797814800000
+  },
+  "runs": [
+    {
+      "object": "apple_audit_run",
+      "id": "aar_7d2k9x3m1q8w4c5v",
+      "app_id": "app1a2b3c4d",
+      "day": "2026-12-21",
+      "trigger": "daily",
+      "status": "done",
+      "phase": "done",
+      "checked": 35980,
+      "with_differences": 4,
+      "healed": 4,
+      "remaining": 0,
+      "missing": 1,
+      "missing_imported": 1,
+      "errors": 0,
+      "differences_by_field": {
+        "period_type": 2,
+        "offer_type": 2,
+        "status": 1,
+        "billing_issue": 1,
+        "missing_chain": 1
+      },
+      "apple_calls": 36012,
+      "last_error": null,
+      "created_at": 1797811200000,
+      "started_at": 1797811260000,
+      "finished_at": 1797814800000
+    }
+  ],
+  "open_findings": []
+}
+```
+
+### Run the App Store audit now
+
+`POST /v2/projects/{project_id}/apps/{app_id}/actions/run_apple_audit` · Auth: secret key or dashboard session · RevenueDot extension · Permissions: `project_configuration:apps:read_write`
+
+Starts a pass of the App Store audit now, or returns the one running, and works on it for up to 20 seconds in the request; the background job carries on with the rest. Follow it with `GET /v2/projects/{project_id}/apps/{app_id}/apple_audit`. See [the guide](../docs/guides/app-store.md#daily-audit-against-apple).
+
+202 with the new pass. 200 with the pass already running (`queued: false`). 422 `unprocessable_entity_error` when the app has no In-App Purchase key; 400 for an app that is not an App Store app.
+
+**Path parameters**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `project_id` | string | yes | Project id (proj...). |
+| `app_id` | string | yes | App id (app...). |
+
+**Example request**
+
+```bash
+curl -s -X POST "$REVENUEDOT_URL/v2/projects/$PROJECT_ID/apps/$APP_ID/actions/run_apple_audit" -H "Authorization: Bearer $SECRET_KEY"
+```
+
+**Responses**
+
+- **200**: A pass is already running.
+- **202**: A pass was started.
+- **400**: The request is invalid. Returns [V2Error](#v2error).
+- **401**: No API key, or an unknown one. Returns [V2Error](#v2error).
+- **403**: The key lacks a permission, or a public key was used. Returns [V2Error](#v2error).
+- **404**: Not found in this project (another project's ids also answer 404). Returns [V2Error](#v2error).
+- **422**: The request is valid but cannot be done in this state or for this store. Returns [V2Error](#v2error).
+
+Example 200 response:
+
+```json
+{
+  "object": "apple_audit_run",
+  "id": "aar_7d2k9x3m1q8w4c5v",
+  "app_id": "app1a2b3c4d",
+  "day": "2026-12-21",
+  "trigger": "daily",
+  "status": "running",
+  "phase": "chains",
+  "checked": 35980,
+  "with_differences": 4,
+  "healed": 4,
+  "remaining": 0,
+  "missing": 1,
+  "missing_imported": 1,
+  "errors": 0,
+  "differences_by_field": {
+    "period_type": 2,
+    "offer_type": 2,
+    "status": 1,
+    "billing_issue": 1,
+    "missing_chain": 1
+  },
+  "apple_calls": 36012,
+  "last_error": null,
+  "created_at": 1797811200000,
+  "started_at": 1797811260000,
+  "finished_at": null,
+  "queued": false
 }
 ```
 
@@ -7399,6 +7560,55 @@ Only the object for the app's own `type` is present. Store secrets are never ret
 | `paddle.paddle_api_key` | null | no | Always null: the key is never returned (RevenueCat's field). |
 | `galaxy` | object | no | RevenueDot extension. |
 | `galaxy.package_name` | string | no |  |
+
+### AppleAuditFinding
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `object` | `apple_audit_finding` | yes |  |
+| `id` | string | yes | Finding id (aaf_...). |
+| `run_id` | string | yes |  |
+| `original_transaction_id` | string | yes |  |
+| `subscription_id` | string or null | yes | The stored chain, when there is one. |
+| `kind` | `diff`, `missing`, `absent`, `duplicate`, `error` | yes | `diff`: fields differ. `missing`: Apple knows the chain, RevenueDot did not. `absent`: a stored production chain Apple does not know. `duplicate`: several rows hold the chain. `error`: Apple could not answer for it. |
+| `apple_status` | integer or null | yes | Apple's status: 1 active, 2 expired, 3 billing retry, 4 billing grace period, 5 revoked. |
+| `differences` | array of object | yes | What differed when found: the stored value and Apple's. |
+| `differences[].field` | string | yes |  |
+| `differences[].stored` | object | yes |  |
+| `differences[].apple` | object | yes |  |
+| `remaining` | array of object | yes | What still differs after healing; empty when healed. |
+| `remaining[].field` | string | yes |  |
+| `remaining[].stored` | object | yes |  |
+| `remaining[].apple` | object | yes |  |
+| `healed` | boolean | yes |  |
+| `error` | string or null | yes |  |
+| `attempts` | integer | yes | Times the pass read and healed it (2 after the recheck). |
+| `created_at` | integer | yes | undefined Epoch milliseconds. |
+
+### AppleAuditRun
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `object` | `apple_audit_run` | yes |  |
+| `id` | string | yes | Pass id (aar_...). |
+| `app_id` | string | yes |  |
+| `day` | string | yes | The UTC day the pass is for (YYYY-MM-DD). |
+| `trigger` | `daily`, `api` | yes | `daily`: started by the background job once a UTC day. `api`: asked for with `POST …/actions/run_apple_audit`. |
+| `status` | `running`, `done`, `failed` | yes | `failed`: Apple refused the app's In-App Purchase key, or the pass kept failing (see `last_error`). |
+| `phase` | `history`, `chains`, `recheck`, `done` | yes | `history`: Apple's notifications of the last 48 hours. `chains`: the stored chains. `recheck`: what is still different, read and healed once more. |
+| `checked` | integer | yes | Stored production chains read from Apple. |
+| `with_differences` | integer | yes | Chains that differed from Apple when read (before healing). |
+| `healed` | integer | yes | Of those, chains with no difference left after healing. |
+| `remaining` | integer | yes | Chains (and missing ones) still different from Apple. 0 means RevenueDot holds exactly Apple's state. |
+| `missing` | integer | yes | Chains Apple knows that RevenueDot had not stored: other chains of a status answer, and purchases in the last 48 hours of notifications. |
+| `missing_imported` | integer | yes | Of those, imported. |
+| `errors` | integer | yes | Chains Apple could not answer for (they count in `remaining`). |
+| `differences_by_field` | object | yes | Differences found, by field, before healing: access, status, product_id, expires_date, refunded_at, ownership, transaction_id, original_transaction_id, period_type, offer_type, price, billing_issue, grace_period_expires_date, auto_renew, auto_renew_product, duplicate_rows, chain, missing_chain. |
+| `apple_calls` | integer | yes | Calls to the App Store Server API. |
+| `last_error` | string or null | yes | The last problem: Apple's rate limit (the pass waits as Apple asks), an outage, or the key. |
+| `created_at` | integer | yes | undefined Epoch milliseconds. |
+| `started_at` | integer or null | yes | undefined Epoch milliseconds, or null. |
+| `finished_at` | integer or null | yes | undefined Epoch milliseconds, or null. |
 
 ### AppleHistoryImport
 

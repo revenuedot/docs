@@ -53,7 +53,52 @@ export const appleHistorySchemas = {
     counts: obj({ created: int(), updated: int(), unchanged: int(), not_found: int(), failed: int() }, ["created", "updated", "unchanged", "not_found", "failed"]),
     items: arr(ref("AppleTransactionImportItem"), { description: "One per distinct transaction id, in the order sent." }),
   }, ["object", "app_id", "environment", "counts", "items"]),
+  AppleAuditRun: obj({
+    object: en(["apple_audit_run"]),
+    id: str("Pass id (aar_...)."),
+    app_id: str(),
+    day: str("The UTC day the pass is for (YYYY-MM-DD)."),
+    trigger: en(["daily", "api"], "`daily`: started by the background job once a UTC day. `api`: asked for with `POST …/actions/run_apple_audit`."),
+    status: en(["running", "done", "failed"], "`failed`: Apple refused the app's In-App Purchase key, or the pass kept failing (see `last_error`)."),
+    phase: en(["history", "chains", "recheck", "done"], "`history`: Apple's notifications of the last 48 hours. `chains`: the stored chains. `recheck`: what is still different, read and healed once more."),
+    checked: int("Stored production chains read from Apple."),
+    with_differences: int("Chains that differed from Apple when read (before healing)."),
+    healed: int("Of those, chains with no difference left after healing."),
+    remaining: int("Chains (and missing ones) still different from Apple. 0 means RevenueDot holds exactly Apple's state."),
+    missing: int("Chains Apple knows that RevenueDot had not stored: other chains of a status answer, and purchases in the last 48 hours of notifications."),
+    missing_imported: int("Of those, imported."),
+    errors: int("Chains Apple could not answer for (they count in `remaining`)."),
+    differences_by_field: { type: "object", additionalProperties: { type: "integer" }, description: "Differences found, by field, before healing: access, status, product_id, expires_date, refunded_at, ownership, transaction_id, original_transaction_id, period_type, offer_type, price, billing_issue, grace_period_expires_date, auto_renew, auto_renew_product, duplicate_rows, chain, missing_chain." },
+    apple_calls: int("Calls to the App Store Server API."),
+    last_error: nstr("The last problem: Apple's rate limit (the pass waits as Apple asks), an outage, or the key."),
+    created_at: ms(),
+    started_at: nms(),
+    finished_at: nms(),
+  }, ["object", "id", "app_id", "day", "trigger", "status", "phase", "checked", "with_differences", "healed", "remaining", "missing", "missing_imported", "errors", "differences_by_field", "apple_calls", "last_error", "created_at", "started_at", "finished_at"]),
+  AppleAuditFinding: obj({
+    object: en(["apple_audit_finding"]),
+    id: str("Finding id (aaf_...)."),
+    run_id: str(),
+    original_transaction_id: str(),
+    subscription_id: nstr("The stored chain, when there is one."),
+    kind: en(["diff", "missing", "absent", "duplicate", "error"], "`diff`: fields differ. `missing`: Apple knows the chain, RevenueDot did not. `absent`: a stored production chain Apple does not know. `duplicate`: several rows hold the chain. `error`: Apple could not answer for it."),
+    apple_status: { type: ["integer", "null"], description: "Apple's status: 1 active, 2 expired, 3 billing retry, 4 billing grace period, 5 revoked." },
+    differences: arr(obj({ field: str(), stored: {}, apple: {} }, ["field", "stored", "apple"]), { description: "What differed when found: the stored value and Apple's." }),
+    remaining: arr(obj({ field: str(), stored: {}, apple: {} }, ["field", "stored", "apple"]), { description: "What still differs after healing; empty when healed." }),
+    healed: bool(),
+    error: nstr(),
+    attempts: int("Times the pass read and healed it (2 after the recheck)."),
+    created_at: ms(),
+  }, ["object", "id", "run_id", "original_transaction_id", "subscription_id", "kind", "apple_status", "differences", "remaining", "healed", "error", "attempts", "created_at"]),
 };
+
+const AUDIT_GUIDE = "../docs/guides/app-store.md#daily-audit-against-apple";
+const auditRun = (over = {}) => ({
+  object: "apple_audit_run", id: "aar_7d2k9x3m1q8w4c5v", app_id: "app1a2b3c4d", day: "2026-12-21", trigger: "daily", status: "done", phase: "done",
+  checked: 35980, with_differences: 4, healed: 4, remaining: 0, missing: 1, missing_imported: 1, errors: 0,
+  differences_by_field: { period_type: 2, offer_type: 2, status: 1, billing_issue: 1, missing_chain: 1 }, apple_calls: 36012, last_error: null,
+  created_at: 1797811200000, started_at: 1797811260000, finished_at: 1797814800000, ...over,
+});
 
 const example = (over = {}) => ({
   object: "apple_history_import", id: "ahi_3k9x2m7q1z8w4c5v", app_id: "app1a2b3c4d", status: "running", trigger: "api",
@@ -122,6 +167,36 @@ Reads up to 25 App Store purchases from Apple by transaction id ([Get Transactio
           items: [txItem(), txItem({ transaction_id: "350009876543210", status: "not_found", original_transaction_id: null, product_identifier: null, customer_id: null, app_user_id: null, expires_at: null, active: null, sales_added: 0, error: "The App Store (production) has no transaction 350009876543210." })],
         }),
         ...v2Errors(400, 401, 403, 404, 409, 422),
+      } }),
+  },
+  [`${P}/apple_audit`]: {
+    get: op({ id: "getAppleAudit", tag: TAG, summary: "Get the App Store audit", security: SECRET, source: SOURCE, scopes: ["project_configuration:apps:read"], extension: true,
+      parameters: params,
+      description: `
+The app's daily App Store audit: its latest 7 passes, newest first, and what the latest pass left different from Apple. See [the guide](${AUDIT_GUIDE}).
+
+Once a UTC day every production subscription chain the app stores is read from Apple ([Get All Subscription Statuses](https://developer.apple.com/documentation/appstoreserverapi/get-all-subscription-statuses)) and compared field by field; chains Apple knows that RevenueDot lacks are imported; each difference is healed from Apple, quietly (no webhook or integration, the chain's missing periods and refunds go into the sales ledger), and read again. \`latest.remaining\` 0 means RevenueDot holds exactly Apple's state.`,
+      responses: {
+        200: ok("The audit.", obj({
+          object: en(["apple_audit"]), app_id: str(),
+          latest: { oneOf: [ref("AppleAuditRun"), { type: "null" }] },
+          runs: arr(ref("AppleAuditRun")),
+          open_findings: arr(ref("AppleAuditFinding"), { description: "The latest pass's findings not healed, oldest first (up to 200)." }),
+        }, ["object", "app_id", "latest", "runs", "open_findings"]), { object: "apple_audit", app_id: "app1a2b3c4d", latest: auditRun(), runs: [auditRun()], open_findings: [] }),
+        ...v2Errors(401, 403, 404),
+      } }),
+  },
+  [`${P}/actions/run_apple_audit`]: {
+    post: op({ id: "runAppleAudit", tag: TAG, summary: "Run the App Store audit now", security: SECRET, source: SOURCE, scopes: ["project_configuration:apps:read_write"], extension: true,
+      parameters: params,
+      description: `
+Starts a pass of the App Store audit now, or returns the one running, and works on it for up to 20 seconds in the request; the background job carries on with the rest. Follow it with \`GET /v2/projects/{project_id}/apps/{app_id}/apple_audit\`. See [the guide](${AUDIT_GUIDE}).
+
+202 with the new pass. 200 with the pass already running (\`queued: false\`). 422 \`unprocessable_entity_error\` when the app has no In-App Purchase key; 400 for an app that is not an App Store app.`,
+      responses: {
+        202: ok("A pass was started.", { allOf: [ref("AppleAuditRun"), obj({ queued: { type: "boolean", enum: [true] } }, ["queued"])] }, { ...auditRun({ trigger: "api", status: "running", phase: "chains", checked: 120, with_differences: 0, healed: 0, missing: 0, missing_imported: 0, differences_by_field: {}, apple_calls: 121, finished_at: null }), queued: true }),
+        200: ok("A pass is already running.", { allOf: [ref("AppleAuditRun"), obj({ queued: { type: "boolean", enum: [false] } }, ["queued"])] }, { ...auditRun({ status: "running", phase: "chains", finished_at: null }), queued: false }),
+        ...v2Errors(400, 401, 403, 404, 422),
       } }),
   },
 };
