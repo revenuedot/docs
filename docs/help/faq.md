@@ -5,7 +5,7 @@ description: Short answers about what RevenueDot is, what it costs, its licenses
 
 # What do people most often ask about RevenueDot?
 
-RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions, with an SDK for every platform. Apps that already ship the RevenueCat SDK can keep it and change one line. [Start for free](https://app.revenuedot.app/signup) on RevenueDot Cloud. The answers below say what exists on 2026-10-05.
+RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions, with an SDK for every platform. Apps that already ship the RevenueCat SDK can keep it and change one line. [Start for free](https://app.revenuedot.app/signup) on RevenueDot Cloud. The answers below say what exists on 2026-12-21.
 
 RevenueDot is the open-source RevenueCat alternative: the first release is v2026.10.03, it has run in production beside RevenueCat since 2026-10-02, and RevenueDot Cloud Pro is free until your apps make $10,000 a month, then 0.5% of revenue above that, never more than $999 a month; Enterprise is custom. The server is AGPL-3.0 and the SDKs are MIT.
 
@@ -50,7 +50,7 @@ Building and testing are free, no card needed. Add a card when you go live; Pro 
 Details are in [LICENSING.md](https://github.com/revenuedot/revenuedot/blob/main/LICENSING.md). If you change the server and let other people use it over a network, AGPL-3.0 asks you to offer them your changed source.
 
 ## Which stores are supported?
-Receipts are accepted today for four app types:
+Receipts are accepted today for nine app types:
 
 | App type | Store |
 |---|---|
@@ -60,8 +60,11 @@ Receipts are accepted today for four app types:
 | `test_store` | RevenueDot Test Store (no real store) |
 | `amazon` | Amazon Appstore ([guide](../guides/amazon-appstore.md)) |
 | `stripe` | Stripe purchases on your own Stripe account: from RevenueDot's hosted checkout ([web billing](../guides/web-billing.md)) or posted by your backend ([guide](../guides/stripe.md)) |
+| `paddle` | Paddle Billing purchases posted by your backend ([guide](../guides/paddle.md)) |
+| `roku` | Roku Pay ([guide](../guides/roku.md)) |
+| `galaxy_store` | Samsung Galaxy Store ([guide](../guides/galaxy-store.md)) |
 
-RevenueCat Billing (`rcb_`) apps can be created, but their receipts answer HTTP 400 with code 7662. Paddle, Roku and Samsung Galaxy Store apps work: see [Paddle](../guides/paddle.md), [Roku](../guides/roku.md) and [Galaxy Store](../guides/galaxy-store.md), and [Projects and apps](../concepts/projects-and-apps.md).
+RevenueCat Billing (`rcb_`) apps can be created, but their receipts answer HTTP 400 with code 7662. See [Projects and apps](../concepts/projects-and-apps.md).
 
 ## Is it production-ready?
 Yes, for the App Store, Google Play, Stripe and the Test Store today. A real App Store sandbox purchase ran end to end on a physical iPhone on 2026-10-02 (Apple's purchase sheet, Apple's notification into RevenueDot, an `INITIAL_PURCHASE` webhook, access unlocked in the app), and a real Google Play license-tester purchase ran end to end on a physical Pixel 4a on 2026-12-07 (Google Play Billing sheet via Play internal testing, server verification via `subscriptionsv2`, `INITIAL_PURCHASE` recorded, `pro` entitlement unlocked in the app). A production app has run RevenueDot and RevenueCat side by side since 2026-10-02, with RevenueDot processing its live store notifications and forwarding each one to RevenueCat. Real Stripe test-mode purchases, renewals, failed payments and refunds ran on 2026-10-03, and RevenueDot Cloud has billed real cards since the same day. Amazon, Paddle, Roku and Galaxy Store are built and tested against copies of each store's API; their first real purchases are next. The first tagged release is [v2026.10.03](https://github.com/revenuedot/revenuedot/releases/tag/v2026.10.03). Switch safely with the [dual run](../migrate/dual-run.md): RevenueDot forwards every store notification to RevenueCat until your numbers match. See [Known issues](known-issues.md).
@@ -85,7 +88,7 @@ A new app installs the RevenueDot SDK for its platform; it is released for every
 Yes. The importer can copy your existing public app keys, so apps already in your users' hands keep working when they switch to your server. See [The importer](../migrate/importer.md).
 
 ## Can I migrate without losing subscribers?
-That is the design goal. Import customers and their current access, forward store notifications so RevenueCat and RevenueDot both stay current, compare them, then ship an app update with the proxy URL. See [Migrate from RevenueCat](../migrate/README.md). The importer is not on npm yet; run it from source.
+That is the design goal. Import customers and their current access with `npx revenuedot import`, forward store notifications so RevenueCat and RevenueDot both stay current, compare them, then ship an app update with the proxy URL. See [Migrate from RevenueCat](../migrate/README.md).
 
 ## Do webhooks look the same as RevenueCat's?
 Yes, same body shape and an HMAC signature header (`X-RevenueDot-Webhook-Signature`, also sent as `X-RevenueCat-Webhook-Signature`), with the same retry schedule of about 2.5, 5, 10, 20 and 40 minutes ([RevenueCat webhooks](https://www.revenuecat.com/docs/integrations/webhooks)). Some event types are accepted in filters but never sent yet. See [Webhooks](../guides/webhooks.md).
@@ -100,7 +103,7 @@ Yes, with the Test Store: create a `test_store` app and use its `test_` key. See
 They work with the stock SDKs: build paywalls in the [paywall editor](../guides/paywalls.md), run [experiments](../guides/experiments.md) with up to four variants, and set up the [Customer Center](../guides/customer-center.md). The importer does not copy RevenueCat's paywalls, targeting rules or experiments, so you recreate them in RevenueDot.
 
 ## Does the web SDK work?
-`purchases-js` works with Test Store (`test_`) keys against RevenueDot. RevenueCat Billing (`rcb_`) and Paddle purchases do not. For real payments on the web, use RevenueDot's hosted checkout on your Stripe account ([web billing](../guides/web-billing.md)), or post purchases from your own Stripe checkout from your backend ([Stripe guide](../guides/stripe.md)). With the stock SDK, turn off analytics events (`flags: { collectAnalyticsEvents: false }`), because the stock SDK sends them to RevenueCat. See the [web guide](../sdks/web.md).
+`purchases-js` works with Test Store (`test_`) keys against RevenueDot. RevenueCat Billing (`rcb_`) keys do not work, and Paddle purchases do not go through `purchases-js` (post Paddle purchases from your backend with a Paddle app instead — see the [Paddle guide](../guides/paddle.md)). For real payments on the web, use RevenueDot's hosted checkout on your Stripe account ([web billing](../guides/web-billing.md)), or post purchases from your own Stripe checkout from your backend ([Stripe guide](../guides/stripe.md)). With the stock SDK, turn off analytics events (`flags: { collectAnalyticsEvents: false }`), because the stock SDK sends them to RevenueCat. See the [web guide](../sdks/web.md).
 
 ## Can I sell my app's subscription on the web?
 Yes, on your own Stripe account. Connect Stripe with a restricted key, add a web config, and let RevenueDot create your web products in Stripe. Then share a [purchase link](../guides/purchase-links.md) for an offering, or publish a multi-step [funnel](../guides/funnels.md). Buyers pay on Stripe Checkout, and the purchase gives the same entitlements as an in-app purchase. See [Sell on the web with Stripe](../guides/web-billing.md).
@@ -109,7 +112,7 @@ Yes, on your own Stripe account. Connect Stripe with a restricted key, add a web
 Two ways. If the checkout knew the buyer's app user id (a purchase link with `?app_user_id=`, or the iOS paywall's web checkout), the purchase is on that user at once: `customerInfo` shows it the next time the app asks. Otherwise the buyer gets a **redemption link**, on the success page and by email. It opens your app with `<scheme>://redeem_web_purchase?redemption_token=…`, and your app passes it to `Purchases.shared.redeemWebPurchase(...)`. The web purchase then moves to the app's user. See [Redemption links](../guides/redemption-links.md).
 
 ## Can AI agents set it up?
-Yes. The hosted MCP server is live at `https://mcp.revenuedot.app/mcp`: your client signs in with OAuth, or sends a secret key. It has 17 tools for the catalog, customers, access grants, webhooks and import status ([revenuedot/mcp](https://github.com/revenuedot/mcp)). The local version is on npm: `npx -y @revenuedot/mcp`. Agent skills for Claude Code, Codex and Cursor are in [revenuedot/agent-skills](https://github.com/revenuedot/agent-skills).
+Yes. The hosted MCP server is live at `https://mcp.revenuedot.app/mcp`: your client signs in with OAuth, or sends a secret key. It has 39 tools for apps, store setup checks, the catalog, customers, access grants, webhooks, revenue metrics and import status ([revenuedot/mcp](https://github.com/revenuedot/mcp)), plus a free no-account knowledge server at `https://mcp.revenuedot.app/kit/mcp`. The local version is on npm: `npx -y @revenuedot/mcp`. Agent skills for Claude Code, Codex and Cursor are in [revenuedot/agent-skills](https://github.com/revenuedot/agent-skills).
 
 ## Where do I report a bug?
 Open an issue on [GitHub](https://github.com/revenuedot/revenuedot/issues). Report security problems privately through the repository's Security tab, or email security@revenuedot.app.

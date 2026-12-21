@@ -118,7 +118,7 @@ Guide: [Flutter](../sdks/flutter.md).
 +  flags: { collectAnalyticsEvents: false },
  });
 ```
-Only Test Store (`test_`) keys buy inside purchases-js against RevenueDot; RevenueCat Billing (`rcb_`) and Paddle do not. For real web payments, use RevenueDot's hosted checkout on your Stripe account ([web billing](../guides/web-billing.md)), or post purchases from your own Stripe checkout from your backend ([Stripe guide](../guides/stripe.md)). Fork swap:
+Only Test Store (`test_`) keys buy inside `purchases-js` against RevenueDot; RevenueCat Billing (`rcb_`) and Paddle do not run through `purchases-js` checkout. For real web payments, use RevenueDot's hosted checkout on your Stripe account ([web billing](../guides/web-billing.md)), or post purchases from your own Stripe or Paddle checkout from your backend ([Stripe guide](../guides/stripe.md), [Paddle guide](../guides/paddle.md)). Fork swap:
 ```diff
 -"@revenuecat/purchases-js": "<version>",
 +"@revenuecat/purchases-js": "npm:@revenuedot/purchases-js@1.67.0",
