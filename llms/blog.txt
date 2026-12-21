@@ -15,6 +15,11 @@ Description: Posts from the RevenueDot team about building RevenueDot Cloud, an 
 
 Posts from the team building RevenueDot, an open-source (AGPL-3.0) backend for in-app purchases and subscriptions that works with the RevenueCat SDK, free to start on [RevenueDot Cloud](https://app.revenuedot.app/signup). Newest first.
 
+## 2026-12-21
+- [Migrate from Apphud to an open-source backend (RevenueDot)](https://raw.githubusercontent.com/revenuedot/docs/main/blog/migrate-from-apphud.md): what moves, turning Apphud's daily ETL export into a RevenueDot import, importing App Store subscribers from Apple without the export, the SDK swap with the same user ids, notification routing in both directions, and where Apphud is stronger.
+- [How to build a paywall in SwiftUI that passes App Review](https://raw.githubusercontent.com/revenuedot/docs/main/blog/swiftui-paywall.md): what Apple requires on the screen, Apple's `SubscriptionStoreView` with restore and policy links, recording its purchases with `recordPurchase`, a custom view with store prices and a trial sentence, a remote `PaywallView`, and how to choose.
+- [In-app purchases in Capacitor and Ionic: which plugin to use](https://raw.githubusercontent.com/revenuedot/docs/main/blog/capacitor-ionic-in-app-purchases.md): `cordova-plugin-purchase`, `@capgo/native-purchases` and `@revenuecat/purchases-capacitor` compared, the server each needs, code side by side, and the native steps people miss, from the In-App Purchase capability to Android's `launchMode`.
+
 ## 2026-12-14
 - [What happens to in-app purchases when your backend is down](https://raw.githubusercontent.com/revenuedot/docs/main/blog/in-app-purchases-when-backend-is-down.md): StoreKit 2 unfinished transactions and `Transaction.updates`, Google Play's three-day acknowledgement rule, the RevenueCat SDK's cache and Offline Entitlements, what RevenueCat's incident reports say, why 5xx beats 4xx, store notification retries, and an eight-step checklist.
 - [How to build a paywall in React Native and Expo that passes App Review](https://raw.githubusercontent.com/revenuedot/docs/main/blog/react-native-expo-paywall.md): what Apple and Google require on the screen, a custom component with store prices and a full trial sentence, a remote paywall with `presentPaywallIfNeeded` and `RevenueCatUI.Paywall`, what Expo Go can and cannot do, and why App Review sees an empty paywall.
@@ -1761,6 +1766,184 @@ If the payment is fixed inside the grace period, yes on both stores. If it is fi
 Yes. Use the billing-issue event from your server, since both stores also show their own prompts. RevenueDot sends `BILLING_ISSUE` to webhooks and email tools, and the event includes when grace ends.
 
 **About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
+
+---
+
+# In-app purchases in Capacitor and Ionic: which plugin to use
+
+Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/capacitor-ionic-in-app-purchases.md
+Description: Compare the Capacitor in-app purchase plugins: cordova-plugin-purchase, @capgo/native-purchases and purchases-capacitor. What each does, the server each needs, and code.
+
+To sell subscriptions in a Capacitor or Ionic app, you pick one of three kinds of plugin. `cordova-plugin-purchase` and `@capgo/native-purchases` talk to StoreKit and Google Play Billing and leave checking each purchase to a server you choose. `@revenuecat/purchases-capacitor` talks to a backend that checks purchases, tracks entitlements and sends webhooks for you, either RevenueCat or an open-source backend such as RevenueDot. All three run only in the iOS and Android apps, not in a browser, and none of them makes a subscription app safe without a server behind it.
+
+This post is for teams that ship one web codebase to the App Store and Google Play with Capacitor, often with Ionic, Angular, React or Vue, and want subscriptions on both stores. It covers what each plugin does, the server each needs, code side by side, the native setup steps people miss, and how to choose. Every fact about the plugins, Apple and Google links its source and was checked on December 21, 2026.
+
+![Three Capacitor plugins compared: cordova-plugin-purchase, @capgo/native-purchases and purchases-capacitor, with the server each one needs](https://github.com/revenuedot/docs/blob/main/blog/assets/capacitor-ionic-in-app-purchases/cover.svg)
+
+## The short answer
+
+- **cordova-plugin-purchase** works in Capacitor and Cordova, covers the App Store, Google Play and Braintree, and recommends a receipt validation server for subscriptions ([GitHub](https://github.com/j3k0/cordova-plugin-purchase)). For Capacitor it installs as `capacitor-plugin-cdv-purchase` (version 13.20.1, MIT).
+- **@capgo/native-purchases** uses StoreKit 2 and Google Play Billing directly, returns the JWS and purchase tokens your server checks, and follows Capacitor's major version, so version 9 is for Capacitor 9 ([GitHub](https://github.com/Cap-go/capacitor-native-purchases)). It is licensed MPL-2.0.
+- **@revenuecat/purchases-capacitor** needs Capacitor 8 or later, iOS 15 and Android 7, and Swift Package Manager on iOS ([GitHub](https://github.com/RevenueCat/purchases-capacitor)). It sends purchases to a backend that verifies them, which can be RevenueCat or RevenueDot.
+- **None of them runs on the web.** RevenueCat's plugin rejects calls in a browser unless you turn on mock results (same source), and Capgo's plugin mocks purchase calls on the web for development.
+- **Two native steps break most first builds:** the In-App Purchase capability in Xcode, and the Android activity's `launchMode`.
+
+## What each plugin does
+
+The three plugins split along one line: does the plugin stop at the device, or does it come with a backend that tracks who owns what?
+
+| | cordova-plugin-purchase | @capgo/native-purchases | purchases-capacitor |
+|---|---|---|---|
+| Install for Capacitor | `capacitor-plugin-cdv-purchase` | `@capgo/native-purchases` | `@revenuecat/purchases-capacitor` |
+| License | MIT | MPL-2.0 | MIT |
+| Capacitor versions | 6, 7 and 8 ([npm](https://www.npmjs.com/package/capacitor-plugin-cdv-purchase)) | Matches the plugin's major version | 8 and 9 |
+| Stores | App Store, Google Play, Braintree | App Store, Google Play | App Store, Google Play |
+| Checks purchases | Your server or Iaptic's service | Your server | The backend it talks to |
+| Entitlements across devices | You build it | You build it | Built in |
+| Remote paywalls | No | No | Yes, with `@revenuecat/purchases-capacitor-ui` |
+| Webhooks and charts | You build them | You build them | From the backend |
+
+Weekly downloads on npm give a rough sense of use. In the week to December 20, 2026, `@revenuecat/purchases-capacitor` had about 438,000 downloads, `@capgo/native-purchases` about 181,000, `cordova-plugin-purchase` about 72,000 and `capacitor-plugin-cdv-purchase` about 21,000 ([npm downloads API](https://api.npmjs.org/downloads/point/last-week/@revenuecat/purchases-capacitor)).
+
+## Option 1: cordova-plugin-purchase
+
+This is the oldest of the three. Its README describes native implementations for both Capacitor and Cordova, with consumables, non-consumables, subscriptions and restore on the App Store and Google Play ([GitHub](https://github.com/j3k0/cordova-plugin-purchase)). It works through events: you register products, listen for `approved`, ask the plugin to `verify`, and `finish` once the purchase is verified.
+
+```ts
+import { CdvPurchase, store } from "capacitor-plugin-cdv-purchase";
+
+// A validator URL that checks receipts on a server (yours or Iaptic's)
+store.validator = "https://your-server.example.com/validate";
+
+store.register([
+  { id: "pro_monthly", platform: CdvPurchase.Platform.APPLE_APPSTORE, type: CdvPurchase.ProductType.PAID_SUBSCRIPTION },
+  { id: "pro_monthly", platform: CdvPurchase.Platform.GOOGLE_PLAY, type: CdvPurchase.ProductType.PAID_SUBSCRIPTION },
+]);
+
+store.when()
+  .approved((transaction) => transaction.verify())
+  .verified((receipt) => receipt.finish());
+
+await store.initialize([CdvPurchase.Platform.APPLE_APPSTORE, CdvPurchase.Platform.GOOGLE_PLAY]);
+
+// Later, from the paywall
+await store.get("pro_monthly")?.getOffer()?.order();
+```
+
+The README says the plugin works in two modes. With receipt validation, ownership comes from a server and "works reliably across all environments". Without it, ownership comes from local device data, and the README calls the functionality limited in test environments ([GitHub](https://github.com/j3k0/cordova-plugin-purchase)). For subscriptions it recommends validation, either a server you write or Iaptic, a hosted service from the plugin's author.
+
+**Pick it when** you also ship a Cordova build, you need Braintree, or you already run Iaptic.
+
+## Option 2: @capgo/native-purchases
+
+Capgo's plugin is a thinner layer over the stores. Its README lists `getProducts()`, `purchaseProduct()`, `restorePurchases()`, `getPurchases()`, `manageSubscriptions()` and an iOS offer code sheet, and says it uses StoreKit 2 on iOS and Google Play Billing on Android ([GitHub](https://github.com/Cap-go/capacitor-native-purchases)).
+
+```ts
+import { NativePurchases, PURCHASE_TYPE } from "@capgo/native-purchases";
+
+const { products } = await NativePurchases.getProducts({
+  productIdentifiers: ["pro_monthly"],
+  productType: PURCHASE_TYPE.SUBS,
+});
+
+const result = await NativePurchases.purchaseProduct({
+  productIdentifier: "pro_monthly",
+  productType: PURCHASE_TYPE.SUBS,
+  planIdentifier: "monthly", // Android only: the base plan id
+});
+
+// Send these to your server, which asks Apple or Google before granting access
+await fetch("/api/verify", {
+  method: "POST",
+  body: JSON.stringify({ jws: result.jwsRepresentation, token: result.purchaseToken }),
+});
+```
+
+Two details from the README matter for subscriptions. On Android, `planIdentifier` picks the base plan, and the plugin buys the first offer Google returns for it unless you pass an exact `offerToken`, so pass the token of the offer your paywall showed. By default the plugin finishes and acknowledges purchases itself; set `autoFinishTransactions: false` if you want your server to confirm a purchase before it is finished (same source). Our post on [acknowledging Google Play purchases](https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-acknowledge-purchases.md) explains why that timing matters.
+
+Your server then does the work a backend would do: verify the JWS with Apple, call Google's `purchases.subscriptionsv2.get` with the token, store the result, and listen to both stores' notifications for renewals and refunds. Our guide to [server-side receipt validation](https://raw.githubusercontent.com/revenuedot/docs/main/blog/server-side-receipt-validation.md) covers each step.
+
+**Pick it when** you want a free plugin, you already have a backend, and you are happy to build entitlements, renewals and refunds yourself.
+
+## Option 3: purchases-capacitor with a backend
+
+`@revenuecat/purchases-capacitor` wraps StoreKit and Google Play Billing and "handles purchases, entitlements, and subscription status" ([GitHub](https://github.com/RevenueCat/purchases-capacitor)). Every purchase goes to a backend, which verifies it with the store, records it and answers with the customer's active entitlements. You check one entitlement, such as `pro`, and never look at receipts.
+
+```ts
+import { Capacitor } from "@capacitor/core";
+import { Purchases } from "@revenuecat/purchases-capacitor";
+
+await Purchases.configure({
+  apiKey: Capacitor.getPlatform() === "ios" ? "appl_..." : "goog_...",
+});
+
+const offerings = await Purchases.getOfferings();
+const aPackage = offerings.current?.availablePackages[0];
+if (aPackage) {
+  const { customerInfo } = await Purchases.purchasePackage({ aPackage });
+  const isPro = customerInfo.entitlements.active["pro"] !== undefined;
+}
+```
+
+The backend is what you pay for or run. RevenueCat is free under $2,500 of monthly tracked revenue and then charges 1% of all of it ([RevenueCat](https://www.revenuecat.com/pricing)). The same plugin API also works against RevenueDot, an open-source backend; the next section shows how.
+
+**Pick it when** you sell subscriptions on both stores and want entitlements, renewals, refunds, webhooks and charts without writing a purchase server.
+
+## Native setup steps people miss
+
+These steps apply whichever plugin you choose, because they come from the stores and Capacitor's templates rather than from the plugin.
+
+1. **Add the In-App Purchase capability** to your iOS target in Xcode. RevenueCat's README says App Store purchases need it ([GitHub](https://github.com/RevenueCat/purchases-capacitor)).
+2. **Change Android's `launchMode`.** RevenueCat's README says to set the activity's `launchMode` to `standard` or `singleTop`, because other modes can cancel a purchase when Google Play sends the customer to their banking app to verify a payment, and Capacitor's Android template sets `singleTask` (same source).
+3. **Use Swift Package Manager on iOS** for `purchases-capacitor`. Capacitor 8 and 9 create SPM projects by default, and older CocoaPods projects need to migrate (same source).
+4. **Test on a device, not in the browser.** `ionic serve` and the web build cannot reach StoreKit or Play Billing.
+5. **Use store test accounts.** Use a Sandbox Apple Account on iOS and a license tester on Google Play. Our guide to [testing in-app purchases](https://raw.githubusercontent.com/revenuedot/docs/main/blog/sandbox-testing-in-app-purchases.md) covers both, and [why in-app products fail to load](https://raw.githubusercontent.com/revenuedot/docs/main/blog/in-app-products-not-loading.md) lists the usual causes of an empty product list.
+
+## How to choose
+
+- **You already run a backend for purchases**, or you want no vendor at all: `@capgo/native-purchases`, and plan for the server work in our [validation guide](https://raw.githubusercontent.com/revenuedot/docs/main/blog/server-side-receipt-validation.md).
+- **You also ship a Cordova app or need Braintree**: `cordova-plugin-purchase`.
+- **You sell subscriptions on both stores and want the backend handled**: `purchases-capacitor`, with RevenueCat or RevenueDot behind it.
+- **You are not sure yet**: start with `purchases-capacitor` and a Test Store key. You can build the paywall before you have store accounts, and the backend can change later without new app code.
+
+## Do it with RevenueDot
+
+RevenueDot is an open-source backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Its Capacitor SDK is built from RevenueCat's MIT-licensed plugin, so the code in option 3 runs as written and needs no RevenueCat account. Install it through an npm alias so the import name stays the same:
+
+```bash
+npm install @revenuecat/purchases-capacitor@npm:@revenuedot/purchases-capacitor@13.6.1
+npx cap sync
+```
+
+On RevenueDot Cloud the SDK already calls RevenueDot, so `configure` with your app's `appl_` or `goog_` key is the only setup. The [Capacitor SDK guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/capacitor.md) covers the Test Store, paywalls with `@revenuecat/purchases-capacitor-ui` and self-hosting. To be clear about where this stands: the RevenueDot Capacitor SDK has been built from npm into a Capacitor 8 iOS app, and real sandbox purchases have run end to end against RevenueDot Cloud from native apps on a physical iPhone and a physical Pixel. We have not yet recorded a sandbox purchase from a Capacitor app on a device, so run one on each store before you ship.
+
+**Switching from RevenueCat? Keep your SDK and change one line.** An app that ships RevenueCat's `@revenuecat/purchases-capacitor` can keep it and call `await Purchases.setProxyURL({ url: "https://api.revenuedot.app" })` before `configure`, as the [Capacitor guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/capacitor.md) shows. Its offerings and customers move with the [importer](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/importer.md). See the [comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat) and the [RevenueCat fee calculator](https://revenuedot.app/tools/revenuecat-fee-calculator).
+
+[Start for free on RevenueDot Cloud](https://app.revenuedot.app/signup). Building and testing are free, no card needed. Add a card when you go live; Pro costs $0 until your apps make $10,000 a month. See [pricing](https://revenuedot.app/pricing).
+
+## FAQ
+
+### What is the best in-app purchase plugin for Capacitor?
+
+It depends on whether you have a purchase server. `@capgo/native-purchases` and `cordova-plugin-purchase` talk to the stores and leave verification to your server. `@revenuecat/purchases-capacitor` comes with a backend that verifies purchases and tracks entitlements, which can be RevenueCat or the open-source RevenueDot.
+
+### Can I test in-app purchases with ionic serve?
+
+No. Store purchases need the native iOS or Android app. RevenueCat's plugin rejects calls in a browser unless you turn on mock results, and Capgo's plugin mocks purchase calls on the web for development. Test real purchases on a device with a sandbox account or a license tester.
+
+### Is cordova-plugin-purchase compatible with Capacitor?
+
+Yes. Its README says it has native implementations for both Capacitor and Cordova. For Capacitor, install `capacitor-plugin-cdv-purchase` and run `npx cap sync`; version 13.20.1 supports Capacitor 6, 7 and 8.
+
+### Do I need a server for subscriptions in a Capacitor app?
+
+Yes, for anything beyond one device. A server verifies each purchase with Apple or Google, hears about renewals and refunds through store notifications, and gives access on every device the customer signs in to. You can write it yourself or use a backend such as RevenueCat or RevenueDot.
+
+### Why does my Android purchase get cancelled after a bank check?
+
+Capacitor's Android template sets the activity's `launchMode` to `singleTask`, which can cancel a purchase when Google Play sends the customer to their banking app. Set it to `standard` or `singleTop` in `AndroidManifest.xml` ([GitHub](https://github.com/RevenueCat/purchases-capacitor)).
+
+**About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
 
 ---
 
@@ -6350,6 +6533,208 @@ The RevenueDot SDK. It is published for every platform (2026-10-02), calls Reven
 
 ---
 
+# Migrate from Apphud to an open-source backend (RevenueDot)
+
+Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/migrate-from-apphud.md
+Description: Move an app from Apphud to RevenueDot: map Apphud's daily export to an import, swap the SDK, route store notifications and run both until old versions fade.
+
+You can move an app from Apphud to RevenueDot in five steps: rebuild the catalog, import your active subscribers from Apphud's daily export or from Apple's history, swap the Apphud SDK for the RevenueDot SDK, send store notifications to RevenueDot while Apphud still receives a copy, and switch Apphud off when old app versions are gone. RevenueDot has no Apphud reader, but Apphud's export holds the store ids that RevenueDot's import endpoint needs, so your subscribers do not have to wait for an app update to appear.
+
+This post is for apps that use Apphud today and sell subscriptions on the App Store, Google Play or both, often from one Flutter or React Native codebase. It covers what moves, how to turn Apphud's export into an import, the code that changes, how to route notifications, and where Apphud is stronger. Every fact about Apphud and the stores links its source and was checked on December 21, 2026.
+
+![Five steps to leave Apphud: rebuild the catalog, import subscribers, swap the SDK, route notifications, switch off](https://github.com/revenuedot/docs/blob/main/blog/assets/migrate-from-apphud/cover.svg)
+
+## The short answer
+
+- **No one-command import.** RevenueDot's `revenuedot import` command reads RevenueCat projects. For Apphud you map its data yourself and send it to RevenueDot's [import endpoint](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/importer.md#the-server-endpoints-it-calls), which takes App Store original transaction ids and Google Play purchase tokens.
+- **Apphud's daily export has the ids you need.** Its ETL export includes `original_transaction_id` (the purchase token on Google Play), `user_id`, `product_id`, `expires_at` and `store`, but only on the Expert and Enterprise plans ([Apphud](https://docs.apphud.com/docs/etl-exports)).
+- **Without the export, Apple can fill the gap.** RevenueDot can import an app's App Store subscribers from Apple's notification history and by transaction id ([App Store guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md)).
+- **Your code changes.** Apphud's `hasPremiumAccess()` becomes a check on the RevenueDot SDK's entitlements, and your webhook handler reads a RevenueCat-shaped payload.
+- **Cost.** Apphud is free up to $10,000 of monthly tracked revenue, then Pro costs 0.99% of it with a $49 minimum, and Expert costs 1.19% with a $59 minimum ([Apphud pricing](https://apphud.com/pricing)). RevenueDot Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month.
+
+## What moves from Apphud, and how
+
+Most of an Apphud project is either small enough to rebuild by hand or already lives in the stores. The subscriber list is the only large thing, and the stores can vouch for every row of it.
+
+| Item | How it moves |
+|---|---|
+| Store products | They stay in App Store Connect and Google Play with the same product ids. RevenueDot can [import them from the stores](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/import-products.md) |
+| Premium access | Apphud gives premium access to active subscriptions and lifetime purchases ([Apphud](https://docs.apphud.com/docs/checking-subscription-status)). In RevenueDot you create an entitlement, such as `pro`, and attach the same products |
+| Paywalls and placements | Rebuild from a RevenueDot [paywall template](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/paywalls.md), or keep your own screen |
+| Active subscribers | Import from Apphud's export, from Apple's history, or let each customer re-sync when the updated app opens |
+| User ids | Reuse the id you passed to Apphud as the app user id in RevenueDot |
+| Webhooks and integrations | Create them in RevenueDot at cutover |
+| Old charts | Keep Apphud read-only for old reports. RevenueDot charts fill from imported sales and from the day you start |
+
+## How to import subscribers from Apphud's export
+
+Apphud's daily data export writes a gzip-compressed CSV file to your own Amazon S3 or Google Cloud Storage bucket once a day. The first run covers all history Apphud holds, and later runs carry only new rows ([Apphud](https://docs.apphud.com/docs/etl-exports)). Each row is an event, such as a trial start or a renewal, with these columns that matter for a move:
+
+- `user_id`: the public user id, which is the id you gave Apphud.
+- `store`: `app_store` or `play_store`.
+- `original_transaction_id`: the original transaction id on the App Store, and the purchase token on Google Play.
+- `product_id`, `purchased_at`, `expires_at`, `cancelled_at` (the refund date) and `environment`.
+
+Those are the keys the stores use, and they are the keys RevenueDot uses too. RevenueDot's import endpoint, `POST /v2/projects/{project_id}/import/customers`, takes up to 100 customers per call. It keys App Store subscriptions by `original_transaction_id` and Google Play subscriptions by `purchase_token`, and with your store credentials set it confirms each one with Apple or Google ([importer docs](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/importer.md#the-server-endpoints-it-calls)). Imports record no events and send no webhooks by default, so no old renewal is announced as new.
+
+The work is a short script. Keep the production rows, take the latest row for each `original_transaction_id`, and send one customer per `user_id`:
+
+```js
+// Turn the latest Apphud export rows into RevenueDot import calls.
+// rows: parsed CSV objects from Apphud's ETL export (production only).
+const latest = new Map();
+for (const r of rows.filter((r) => r.environment === "production")) {
+  const prev = latest.get(r.original_transaction_id);
+  if (!prev || r.purchased_at > prev.purchased_at) latest.set(r.original_transaction_id, r);
+}
+
+const customers = new Map();
+for (const r of latest.values()) {
+  if (r.subscription_type !== "auto-renewable") continue; // one-time purchases: see below
+  const ms = (d) => Date.parse(d);
+  const sub = {
+    app_id: r.store === "app_store" ? IOS_APP_ID : ANDROID_APP_ID, // RevenueDot app ids
+    store: r.store, product_identifier: r.product_id, environment: "production",
+    current_period_starts_at: ms(r.purchased_at), current_period_ends_at: ms(r.expires_at),
+    // Apple keys by original transaction id, Google by purchase token
+    ...(r.store === "app_store"
+      ? { original_transaction_id: r.original_transaction_id }
+      : { purchase_token: r.original_transaction_id }),
+  };
+  const c = customers.get(r.user_id) ?? { id: r.user_id, subscriptions: [] };
+  c.subscriptions.push(sub);
+  customers.set(r.user_id, c);
+}
+
+const all = [...customers.values()];
+for (let i = 0; i < all.length; i += 100) {
+  await fetch(`${REVENUEDOT_URL}/v2/projects/${PROJECT_ID}/import/customers`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${SECRET_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ customers: all.slice(i, i + 100) }),
+  });
+}
+```
+
+Check the exact value of `subscription_type` in your own file before you filter on it, because the export docs describe the column but do not list its values. Run the script on a test project first and compare ten known customers. We wrote this mapping from Apphud's published column list and have not yet run it against a real Apphud export, so treat it as a starting point.
+
+Add your store credentials to RevenueDot before you import. With an App Store In-App Purchase key and a Google Play service account in place, RevenueDot reads each subscription's current state from the store, so a wrong date in the file does not survive ([importer docs](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/importer.md)).
+
+## No export? Import App Store subscribers from Apple
+
+The ETL export needs Apphud's Expert plan. If you are on Free or Pro, you can still bring your App Store subscribers over before the app update.
+
+**Apple's notification history.** `npx revenuedot import apple` replays the App Store notifications Apple kept for your app and creates every subscriber it finds. Apple's history leaves out yearly subscribers last billed more than 180 days ago who changed nothing since, and one-time purchases older than that ([App Store guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md)).
+
+**Transaction ids from anywhere.** For those older subscribers, give RevenueDot any transaction id of each purchase, with the user id if you have it, and it reads the purchase from Apple ([import by transaction id](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md#older-yearly-subscribers-import-by-transaction-id)). Your own database may already hold these ids if your server ever received Apphud webhooks.
+
+```bash
+# CSV columns: transaction_id,app_user_id (needs the revenuedot CLI 0.3.8 or later)
+npx revenuedot import apple --to "$REVENUEDOT_URL" --app "$APP_ID" --transactions ids.csv
+```
+
+Google Play has no matching history API, so Android subscribers without an export come over when the updated app calls `syncPurchases()`, or with their next renewal notification when **Track new purchases from server-to-server notifications** is on.
+
+## How to swap the Apphud SDK
+
+You replace Apphud's calls with the RevenueDot SDK. It is published for iOS, Android, Flutter, React Native, Capacitor and more, and on RevenueDot Cloud it needs only your app's key. On iOS, add the Swift package `https://github.com/revenuedot/purchases-ios` at exact version `5.91.0-revenuedot`. The [SDK guides](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) give the install line for every other platform.
+
+```swift
+// Before: Apphud
+Apphud.start(apiKey: "YOUR_APPHUD_KEY", userID: currentUser.id)
+let isPro = Apphud.hasPremiumAccess()
+
+// After: the RevenueDot SDK (import RevenueCat)
+Purchases.configure(withAPIKey: "appl_...", appUserID: currentUser.id)
+let customerInfo = try await Purchases.shared.customerInfo()
+let isPro = customerInfo.entitlements["pro"]?.isActive == true
+```
+
+The Apphud calls come from its [initialization](https://docs.apphud.com/docs/initialization) and [subscription status](https://docs.apphud.com/docs/checking-subscription-status) docs. The RevenueDot SDK is built from RevenueCat's open-source SDK (MIT license), so your code imports `RevenueCat` and calls `Purchases`. It sends every request to RevenueDot and needs no RevenueCat account.
+
+Three details prevent most problems:
+
+1. **Keep the same user id.** Pass the id you gave Apphud in `Apphud.start` or `Apphud.updateUserID` to `configure` or `Purchases.logIn`. Apphud's `logout()` maps to `Purchases.logOut()`. See [customers and app user ids](https://raw.githubusercontent.com/revenuedot/docs/main/docs/concepts/customers-and-app-user-ids.md).
+2. **Call `syncPurchases()` once** on the first launch after the update. It sends the device's store purchases to RevenueDot, which covers anyone your import missed.
+3. **Replace `hasActiveSubscription()` with an entitlement check.** Apphud says not to use that call if you sell consumables ([Apphud](https://docs.apphud.com/docs/checking-subscription-status)). Attach only subscriptions and lifetime products to `pro` in RevenueDot, and the check above answers the same question as `hasPremiumAccess()`.
+
+## How to route store notifications
+
+During the overlap, both backends need every store notification. Old app versions still talk to Apphud, and the updated app talks to RevenueDot.
+
+**App Store.** App Store Connect holds one production URL and one sandbox URL per app ([Apple](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/enter-server-urls-for-app-store-server-notifications)), so one backend has to sit in front and pass a copy to the other. You can do it either way round:
+
+- **RevenueDot in front.** Copy Apphud's notification URL from its settings, paste it into the RevenueDot app's **Forward notifications** field, and set both App Store Connect URLs to RevenueDot's, version 2. RevenueDot stores each notification, forwards the raw body and never lets forwarding delay its answer to Apple.
+- **Apphud in front.** Keep Apphud's URL in App Store Connect and paste RevenueDot's URL into Apphud's field named "Proxy App Store Server Notifications to this URL" ([Apphud](https://docs.apphud.com/docs/server-notifications)).
+
+We prefer RevenueDot in front, because at cutover you clear one field instead of editing App Store Connect. Send a sandbox purchase and check that both dashboards show it, since neither path has been tested end to end against Apphud's own endpoint by us.
+
+**Google Play.** Apphud's setup asks you to enable the Pub/Sub API in your Google Cloud project, then gives you a topic to paste into Play Console, and its docs say you can forward notifications by creating a push subscription with your own URL ([Apphud](https://docs.apphud.com/docs/server-notifications)). A Pub/Sub topic can have many subscriptions, and each one receives every message ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/subscriber)). Add a push subscription that points at RevenueDot's Google notification URL, and both backends receive everything.
+
+## How to run both side by side
+
+Run both for at least one billing cycle of your longest plan, and keep your production logic on Apphud's webhooks until you switch. The [dual-run guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/dual-run.md) has the full recipe; for Apphud it comes down to five steps:
+
+1. Turn on **Track new purchases from server-to-server notifications** for each store app in RevenueDot.
+2. Point a RevenueDot webhook at an endpoint that only logs. RevenueDot sends RevenueCat's payload shape with event types such as `INITIAL_PURCHASE`, `RENEWAL`, `CANCELLATION` and `EXPIRATION`, so deduplicate on `event.id` ([webhooks](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/webhooks.md)).
+3. Do not send RevenueDot's webhooks to the handler that Apphud already feeds, or your server counts each purchase twice.
+4. Compare ten known customers in both dashboards: entitlement, product and expiry date.
+5. Cut over when old versions are a small share of active users. Create the real webhooks, remove the forward, and switch Apphud off.
+
+The [cutover checklist](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/cutover-checklist.md) lists the last steps.
+
+## Where Apphud is stronger
+
+Apphud is a hosted service with a longer production history, and some of its plans include tools RevenueDot handles differently.
+
+| Area | Apphud | RevenueDot |
+|---|---|---|
+| Source code | Hosted backend, SDKs on GitHub | Server and dashboard open source (AGPL-3.0), SDKs MIT |
+| Paywalls | No-code paywall builder on every plan; A/B tests from Pro ([Apphud pricing](https://apphud.com/pricing)) | Eleven templates, a visual editor and experiments on Pro |
+| Webhooks | Server-to-server webhooks on Expert ([Apphud pricing](https://apphud.com/pricing)) | Webhooks on Pro |
+| Raw data | ETL exports and an Analytics API on Expert | Scheduled exports and a full export on Pro |
+| Track record | Years of production traffic | Younger; real sandbox purchases tested on a physical iPhone and a Pixel |
+
+Our [RevenueDot vs Apphud comparison](https://revenuedot.app/compare/revenuedot-vs-apphud) has the full table with sources, and the [Apphud alternative](https://revenuedot.app/apphud-alternative) page shows the cost at each revenue level.
+
+## Do it with RevenueDot
+
+1. [Create an account](https://app.revenuedot.app/signup) and add your store credentials ([connect your app](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/connect-your-app.md)).
+2. Import products from the stores and create the `pro` entitlement and an offering.
+3. Import subscribers from Apphud's export, or from Apple's history and transaction ids.
+4. Ship the app update with the RevenueDot SDK and one `syncPurchases()` call.
+5. Route notifications, compare for a cycle, then cut over.
+
+RevenueDot is an open-source backend for in-app purchases and subscriptions on the App Store, Google Play and the web. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md), whose code says `import RevenueCat` because it is built from RevenueCat's MIT SDK, and it needs no RevenueCat account. You can leave at any time with a [full export](https://revenuedot.app/docs/guides/audit-retention-and-exports).
+
+[Start for free on RevenueDot Cloud](https://app.revenuedot.app/signup). Building and testing are free, no card needed. Add a card when you go live; Pro costs $0 until your apps make $10,000 a month. See [pricing](https://revenuedot.app/pricing) and the [subscription revenue calculator](https://revenuedot.app/tools/subscription-revenue-calculator).
+
+## FAQ
+
+### Can RevenueDot import my Apphud data?
+
+Not with one command. RevenueDot's importer reads RevenueCat projects. Apphud's daily ETL export, on its Expert and Enterprise plans, holds each purchase's original transaction id or Google Play purchase token and the user id, and you can send those to RevenueDot's import endpoint with a short script.
+
+### Will my subscribers lose access during the move?
+
+Not if both backends receive store notifications until old app versions fade out. Imported subscribers have access in RevenueDot from day one, and anyone the import missed gets access when the updated app calls `syncPurchases()`.
+
+### Can I keep my Apphud user ids?
+
+Yes. Pass the same id to `Purchases.configure` or `Purchases.logIn` in the RevenueDot SDK, and use it as the customer id in the import. Purchases follow the id, not the device.
+
+### Do I need Apphud's Expert plan to migrate?
+
+Only for the ETL export. On Free or Pro, import App Store subscribers from Apple's notification history and by transaction id, and let Android subscribers re-sync from the updated app or their next renewal.
+
+### How much does Apphud cost compared with RevenueDot?
+
+At $50,000 of monthly tracked revenue, Apphud Pro's 0.99% is $495 a month and RevenueDot Pro is $200. At $100,000 they are $990 and $450. Both cost $0 up to $10,000 ([Apphud pricing](https://apphud.com/pricing), [RevenueDot pricing](https://revenuedot.app/pricing)).
+
+**About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
+
+---
+
 # Migrate from Qonversion to an open-source backend (RevenueDot)
 
 Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/migrate-from-qonversion.md
@@ -10895,6 +11280,289 @@ No. Upgrades, downgrades and crossgrades inside one subscription group do not af
 No. RevenueCat's docs say customers must cancel and subscribe to a different product on the Amazon Appstore ([RevenueCat](https://www.revenuecat.com/docs/subscription-guidance/managing-subscriptions)).
 
 **About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
+
+---
+
+# How to build a paywall in SwiftUI that passes App Review
+
+Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/swiftui-paywall.md
+Description: Build a SwiftUI paywall three ways: Apple's SubscriptionStoreView, a custom view with store prices and trial terms, or a remote PaywallView, and what App Review checks.
+
+To build a paywall in SwiftUI, load your subscriptions from the App Store, show each plan with its full billed price and length, explain any free trial in a sentence, and add a restore button and links to your Terms of Use and Privacy Policy. You can let Apple draw the screen with `SubscriptionStoreView`, write your own SwiftUI view, or show a remote paywall that you change without an app release. All three pass App Review when the required text is on the screen, and they differ in control, iOS version and how easily you can test new designs.
+
+This post is for iOS developers adding subscriptions to a SwiftUI app, including teams that build with AI coding tools and want to know which approach to ask for. It covers what Apple requires, the three ways to build the screen with working code, how to choose, and how to test. Every fact about Apple and other vendors links its source and was checked on December 21, 2026. If your app also ships on Android from Flutter or React Native, read our [Flutter paywall](https://raw.githubusercontent.com/revenuedot/docs/main/blog/flutter-paywall.md) or [React Native and Expo paywall](https://raw.githubusercontent.com/revenuedot/docs/main/blog/react-native-expo-paywall.md) guides instead.
+
+![Three ways to build a SwiftUI paywall: Apple's SubscriptionStoreView, a custom view and a remote paywall, with what each must show](https://github.com/revenuedot/docs/blob/main/blog/assets/swiftui-paywall/cover.svg)
+
+## The short answer
+
+- **Show what Apple asks for.** The sign-up screen needs the subscription's name, length and what it includes, the full renewal price in local currency, and a way to restore purchases ([Apple](https://developer.apple.com/app-store/subscriptions/)).
+- **Make the billed amount the biggest price.** A yearly plan shows its yearly total first, and any per-month figure sits below it in a smaller size (same source).
+- **Say how the trial ends.** State how long the free trial lasts and the price billed when it is over (same source).
+- **`SubscriptionStoreView` is the fastest start.** Apple's view needs iOS 17 and draws the plans, prices and purchase button for you ([Apple](https://developer.apple.com/documentation/storekit/subscriptionstoreview)).
+- **A custom view gives full control.** Read prices from the product, never type them, and check trial eligibility before you promise a trial.
+- **A remote paywall changes without a release.** `PaywallView` from the `RevenueCatUI` module draws a paywall that you design on a server, so you can test designs against each other.
+
+## What App Review checks on a paywall
+
+Most paywall rejections come from missing text, not from code. Apple's subscriptions page says the sign-up screen must include three things ([Apple](https://developer.apple.com/app-store/subscriptions/)):
+
+1. The subscription's name and duration, and the content or services it provides.
+2. The full renewal price, shown clearly and localized.
+3. A way for current subscribers to sign in or restore purchases.
+
+The same page says your app and App Store metadata must link to your Terms of Use and Privacy Policy. Putting both links on the paywall is the simplest way to meet that rule where reviewers look.
+
+Apple adds two layout rules. In the purchase flow, "the amount that will be billed must be the most prominent pricing element", so a per-week breakdown of a yearly plan must be smaller than the yearly price. For a free trial, you must "clearly indicate how long the free trial lasts and the price billed once the free trial is over" (same source). Guideline 3.1.2(c) asks you to "clearly describe what the user will get for the price" before you ask anyone to subscribe ([App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/#subscriptions)).
+
+Our post on [submitting your first in-app purchase for App Review](https://raw.githubusercontent.com/revenuedot/docs/main/blog/submit-first-in-app-purchase-for-review.md) has the full checklist, and [Apple's free-trial toggle rejection](https://raw.githubusercontent.com/revenuedot/docs/main/blog/apple-free-trial-toggle-rejection.md) explains why a switch that turns the trial on and off gets rejected.
+
+## Option 1: Apple's SubscriptionStoreView
+
+`SubscriptionStoreView` is a StoreKit view that "merchandises a collection of auto-renewable subscription options that belong to the same subscription group" ([Apple](https://developer.apple.com/documentation/storekit/subscriptionstoreview)). You pass a subscription group id or a list of product ids, and Apple draws each plan with its localized price, the trial terms and the purchase button. It is available from iOS 17.
+
+```swift
+import StoreKit
+import SwiftUI
+
+struct ProPaywall: View {
+    var body: some View {
+        SubscriptionStoreView(groupID: "21482456") {
+            // Your marketing header above the plans
+            VStack(spacing: 8) {
+                Text("Go Pro").font(.largeTitle.bold())
+                Text("Unlimited projects, sync across devices and every export format.")
+                    .multilineTextAlignment(.center)
+            }
+            .padding()
+        }
+        .subscriptionStoreControlStyle(.picker)
+        .storeButton(.visible, for: .restorePurchases)
+        .subscriptionStorePolicyDestination(url: URL(string: "https://example.com/terms")!, for: .termsOfService)
+        .subscriptionStorePolicyDestination(url: URL(string: "https://example.com/privacy")!, for: .privacyPolicy)
+    }
+}
+```
+
+Each modifier maps to an App Review item. `storeButton(_:for:)` sets the visibility of the view's extra buttons, such as restore ([Apple](https://developer.apple.com/documentation/swiftui/view/storebutton%28_:for:%29)). `subscriptionStorePolicyDestination(url:for:)` sets where the Terms and Privacy buttons go ([Apple](https://developer.apple.com/documentation/swiftui/view/subscriptionstorepolicydestination%28url:for:%29)). `subscriptionStoreControlStyle(_:)` picks how the plans are laid out ([Apple](https://developer.apple.com/documentation/swiftui/view/subscriptionstorecontrolstyle%28_:%29)).
+
+The view handles the purchase, but your app still has to decide who gets access. On the device, SwiftUI's `subscriptionStatusTask(for:)` gives you the status of a subscription group as it changes ([Apple](https://developer.apple.com/documentation/swiftui/view/subscriptionstatustask%28for:priority:action:%29)). Our post on [checking subscription status in StoreKit 2](https://raw.githubusercontent.com/revenuedot/docs/main/blog/storekit-2-check-subscription-status.md) shows that code. A server still needs to hear about the purchase if you want access on other devices, webhooks or charts.
+
+**Using it with the RevenueDot SDK.** If the rest of your app uses the RevenueDot SDK, tell the SDK that your app completes purchases, then record each purchase the view makes. The setting comes from RevenueCat's guide to using your own purchase code ([RevenueCat](https://www.revenuecat.com/docs/migrating-to-revenuecat/sdk-or-not/finishing-transactions)), and `recordPurchase` is a public method of the SDK ([purchases-ios source](https://github.com/RevenueCat/purchases-ios/blob/main/Sources/Purchasing/Purchases/Purchases.swift)). SwiftUI's `onInAppPurchaseCompletion` runs your code when a StoreKit view's purchase finishes ([Apple](https://developer.apple.com/documentation/swiftui/view/oninapppurchasecompletion%28perform:%29)).
+
+```swift
+// At launch: your app finishes StoreKit 2 transactions
+Purchases.configure(
+    with: .init(withAPIKey: "appl_...")
+        .with(purchasesAreCompletedBy: .myApp, storeKitVersion: .storeKit2)
+)
+
+// On the paywall: send each purchase to RevenueDot, then finish it
+ProPaywall()
+    .onInAppPurchaseCompletion { _, result in
+        guard case .success(let purchaseResult) = result else { return }
+        _ = try? await Purchases.shared.recordPurchase(purchaseResult)
+        if case .success(.verified(let transaction)) = purchaseResult {
+            await transaction.finish()
+        }
+    }
+```
+
+Record first and finish second. If the server is unreachable, an unfinished transaction comes back at the next launch, as our post on [what happens when your backend is down](https://raw.githubusercontent.com/revenuedot/docs/main/blog/in-app-purchases-when-backend-is-down.md) explains.
+
+## Option 2: a custom SwiftUI view
+
+A custom view is the right choice when your design is fixed, when the paywall is the last page of an onboarding flow, or when you support iOS 16 and earlier. The view below reads the current offering from the RevenueDot SDK, shows one row per plan with the billed price first, writes the trial as a full sentence, and includes restore and both links.
+
+```swift
+import RevenueCat   // the RevenueDot SDK keeps this module name
+import SwiftUI
+
+struct CustomPaywall: View {
+    @State private var packages: [Package] = []
+    @State private var selected: Package?
+    @State private var trialEligible: [String: Bool] = [:]
+    @State private var busy = false
+    var onUnlock: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Go Pro").font(.largeTitle.bold())
+            Text("Unlimited projects, sync across devices and every export format.")
+
+            ForEach(packages, id: \.identifier) { pkg in
+                Button { selected = pkg } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(pkg.storeProduct.localizedTitle).font(.headline)
+                        // The billed amount is the most prominent price
+                        Text("\(pkg.storeProduct.localizedPriceString) per \(periodName(pkg))")
+                            .font(.title3.bold())
+                        if let perMonth = pkg.storeProduct.localizedPricePerMonth, pkg.packageType == .annual {
+                            Text("Works out to \(perMonth) a month").font(.footnote)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                    .overlay(RoundedRectangle(cornerRadius: 12)
+                        .stroke(selected?.identifier == pkg.identifier ? Color.accentColor : .secondary))
+                }
+                .buttonStyle(.plain)
+            }
+
+            if let pkg = selected { Text(termsSentence(pkg)).font(.footnote) }
+
+            Button(busy ? "Please wait" : "Continue") { Task { await buy() } }
+                .buttonStyle(.borderedProminent)
+                .disabled(selected == nil || busy)
+
+            HStack {
+                Button("Restore purchases") { Task { await restore() } }
+                Link("Terms of Use", destination: URL(string: "https://example.com/terms")!)
+                Link("Privacy Policy", destination: URL(string: "https://example.com/privacy")!)
+            }
+            .font(.footnote)
+        }
+        .padding()
+        .task { await load() }
+    }
+
+    func load() async {
+        guard let offering = try? await Purchases.shared.offerings().current else { return }
+        packages = offering.availablePackages
+        selected = offering.annual ?? packages.first
+        let ids = packages.map { $0.storeProduct.productIdentifier }
+        let result = await Purchases.shared.checkTrialOrIntroDiscountEligibility(productIdentifiers: ids)
+        trialEligible = result.mapValues { $0.status == .eligible }
+    }
+
+    func termsSentence(_ pkg: Package) -> String {
+        let p = pkg.storeProduct
+        if let intro = p.introductoryDiscount, intro.paymentMode == .freeTrial,
+           trialEligible[p.productIdentifier] == true {
+            return "Free for \(intro.subscriptionPeriod.value) \(unitName(intro.subscriptionPeriod.unit))s, then \(p.localizedPriceString) per \(periodName(pkg)). Cancel any time in Settings."
+        }
+        return "\(p.localizedPriceString) per \(periodName(pkg)), renews until you cancel in Settings."
+    }
+
+    func periodName(_ pkg: Package) -> String {
+        guard let period = pkg.storeProduct.subscriptionPeriod else { return "purchase" }
+        return period.value == 1 ? unitName(period.unit) : "\(period.value) \(unitName(period.unit))s"
+    }
+
+    func unitName(_ unit: SubscriptionPeriod.Unit) -> String {
+        switch unit { case .day: "day"; case .week: "week"; case .month: "month"; case .year: "year"; @unknown default: "period" }
+    }
+
+    func buy() async {
+        guard let pkg = selected else { return }
+        busy = true; defer { busy = false }
+        if let result = try? await Purchases.shared.purchase(package: pkg),
+           !result.userCancelled, result.customerInfo.entitlements["pro"]?.isActive == true {
+            onUnlock()
+        }
+    }
+
+    func restore() async {
+        if let info = try? await Purchases.shared.restorePurchases(), info.entitlements["pro"]?.isActive == true {
+            onUnlock()
+        }
+    }
+}
+```
+
+Three parts of this view do most of the App Review work. The price comes from `localizedPriceString`, so a customer in Japan sees yen without any code from you. The per-month figure appears only under the yearly plan and in a smaller font. The trial sentence appears only when the customer is eligible, because Apple allows one introductory offer per subscription group, as our post on [free trial eligibility](https://raw.githubusercontent.com/revenuedot/docs/main/blog/free-trial-eligibility-ios-android.md) explains. StoreKit 2 has the same check as `isEligibleForIntroOffer` if you call Apple directly ([Apple](https://developer.apple.com/documentation/storekit/product/subscriptioninfo/iseligibleforintrooffer)).
+
+## Option 3: a remote paywall with PaywallView
+
+A remote paywall is designed in a dashboard and sent to the app as data, and the app draws it with native SwiftUI views. You can change the headline, the plan order or the whole layout without a new release, and you can show two designs to different customers to see which earns more. That matters because the paywall is the screen you will change most after launch.
+
+The `RevenueCatUI` module draws these paywalls. RevenueCat's docs show two ways to present one: a `presentPaywallIfNeeded(requiredEntitlementIdentifier:)` modifier that opens the paywall only for customers without the entitlement, and a `PaywallView` you place in a sheet or inside your own screen ([RevenueCat](https://www.revenuecat.com/docs/tools/paywalls/displaying-paywalls)).
+
+```swift
+import RevenueCat
+import RevenueCatUI
+import SwiftUI
+
+struct HomeView: View {
+    @State private var showPaywall = false
+
+    var body: some View {
+        ProjectList()
+            // Opens the paywall at launch only for customers without Pro
+            .presentPaywallIfNeeded(
+                requiredEntitlementIdentifier: "pro",
+                purchaseCompleted: { info in print("Purchased:", info.entitlements.active.keys) },
+                restoreCompleted: { info in print("Restored:", info.entitlements.active.keys) }
+            )
+            // Or open it yourself from an "Upgrade" button
+            .toolbar { Button("Upgrade") { showPaywall = true } }
+            .sheet(isPresented: $showPaywall) { PaywallView() }
+    }
+}
+```
+
+The App Review rules still apply. The design must include the billed price, the trial sentence, restore, and the Terms and Privacy links. A good editor asks for the links and adds a restore button, but check the final screen on a phone before you submit.
+
+## Which option to choose
+
+| | SubscriptionStoreView | Custom view | Remote paywall |
+|---|---|---|---|
+| Minimum iOS | 17 | Any version your app supports | Any version the SDK supports |
+| Change without an app release | No | No | Yes |
+| A/B test designs | No | Only with your own flags | Yes, from the dashboard |
+| Layout control | Header and control style | Full | Within the editor's components |
+| Prices and trial text | Drawn by Apple | You write them | The template fills them in |
+| Works on Android too | No | No | Yes, from the same design |
+
+A common path is to start with `SubscriptionStoreView` to ship fast, move to a custom view when the design needs to match the app, and move to a remote paywall when you want to run tests. Our [paywall A/B testing guide](https://raw.githubusercontent.com/revenuedot/docs/main/blog/paywall-ab-testing-guide.md) explains what to test first, and [paywall best practices for 2026](https://raw.githubusercontent.com/revenuedot/docs/main/blog/paywall-best-practices-2026.md) collects the layouts that measured best.
+
+## Test the paywall before you submit
+
+1. **StoreKit configuration file.** Add one in Xcode to see prices, trials and purchases in the simulator before App Store Connect is ready.
+2. **Sandbox account.** On a device, open **Settings, Developer** and sign in under Sandbox Apple Account, buy each plan, and check that your trial sentence matches Apple's sheet.
+3. **Other storefronts.** Change the sandbox account's country and check that long prices fit.
+4. **Restore on a second device.** Buy on one device and restore on another with the same account.
+5. **Dynamic Type and dark mode.** The restore button and links must stay visible at the largest text size.
+
+Our guide to [testing in-app purchases](https://raw.githubusercontent.com/revenuedot/docs/main/blog/sandbox-testing-in-app-purchases.md) covers StoreKit files, sandbox and TestFlight step by step.
+
+## Do it with RevenueDot
+
+RevenueDot is an open-source backend for in-app purchases and subscriptions on the App Store, Google Play and the web. All three options above work with it:
+
+- **SubscriptionStoreView.** Record each purchase with `recordPurchase`, as shown in option 1, and RevenueDot verifies it with Apple, grants the entitlement and sends your webhooks.
+- **Custom views.** The code in option 2 runs as written with the [RevenueDot SDK for iOS](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/ios.md): add the Swift package `https://github.com/revenuedot/purchases-ios` at exact version `5.91.0-revenuedot`.
+- **Remote paywalls.** The [paywalls guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/paywalls.md) describes eleven templates, a visual editor and translations. Add the `RevenueCatUI` product from the same package and publish a paywall to an offering. [Experiments](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/experiments.md) compare two to four offerings, each with its own paywall.
+
+To be clear about where this stands: RevenueDot paywalls have been rendered by the UI SDK on the iOS simulator, and a real App Store sandbox purchase has run end to end against RevenueDot Cloud on a physical iPhone. New apps install the RevenueDot SDK, whose code says `import RevenueCat` because it is built from RevenueCat's MIT-licensed SDK, and it needs no RevenueCat account. Our [SwiftUI subscriptions tutorial](https://raw.githubusercontent.com/revenuedot/docs/main/blog/swiftui-subscriptions-tutorial.md) sets up App Store Connect, the products and the SDK.
+
+**Switching from RevenueCat? Keep your SDK and change one line.** An app that ships the RevenueCat SDK sets `Purchases.proxyURL` to RevenueDot's address before `configure` and keeps its code, offerings and customers. RevenueCat paywalls are not imported, so you rebuild them in the editor. See the [comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat) and the [fee calculator](https://revenuedot.app/tools/revenuecat-fee-calculator).
+
+[Start for free on RevenueDot Cloud](https://app.revenuedot.app/signup). Building and testing are free, no card needed. Add a card when you go live; Pro costs $0 until your apps make $10,000 a month. See [pricing](https://revenuedot.app/pricing).
+
+## FAQ
+
+### What must a SwiftUI subscription paywall show to pass App Review?
+
+The subscription's name, length and what it includes, the full renewal price in local currency as the most prominent price, the trial length and the price after it, a restore button, and links to your Terms of Use and Privacy Policy ([Apple](https://developer.apple.com/app-store/subscriptions/)).
+
+### Does SubscriptionStoreView pass App Review on its own?
+
+It draws the plans, prices and trial terms for you, but you still add the restore button with `storeButton(.visible, for: .restorePurchases)`, the policy links with `subscriptionStorePolicyDestination`, and a header that says what the subscription includes.
+
+### Can I use SubscriptionStoreView on iOS 16?
+
+No. `SubscriptionStoreView` and its modifiers need iOS 17 or later ([Apple](https://developer.apple.com/documentation/storekit/subscriptionstoreview)). For older versions, build a custom view or use a remote paywall.
+
+### How do I show the monthly price of a yearly plan in SwiftUI?
+
+Show the yearly price first and larger, then the monthly figure below it in a smaller font. The RevenueDot SDK's `localizedPricePerMonth` gives the monthly figure in local currency. Apple requires the billed amount to be the most prominent price.
+
+### Can I change my SwiftUI paywall without an app update?
+
+Only with a remote paywall. `SubscriptionStoreView` and custom views are compiled into the app. A paywall drawn by `PaywallView` comes from the server, so you can change it and run experiments without a release.
+
+**About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
 
 ---
 

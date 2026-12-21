@@ -9,6 +9,11 @@ author: RevenueDot team
 
 Posts from the team building RevenueDot, an open-source (AGPL-3.0) backend for in-app purchases and subscriptions that works with the RevenueCat SDK, free to start on [RevenueDot Cloud](https://app.revenuedot.app/signup). Newest first.
 
+## 2026-12-21
+- [Migrate from Apphud to an open-source backend (RevenueDot)](migrate-from-apphud.md): what moves, turning Apphud's daily ETL export into a RevenueDot import, importing App Store subscribers from Apple without the export, the SDK swap with the same user ids, notification routing in both directions, and where Apphud is stronger.
+- [How to build a paywall in SwiftUI that passes App Review](swiftui-paywall.md): what Apple requires on the screen, Apple's `SubscriptionStoreView` with restore and policy links, recording its purchases with `recordPurchase`, a custom view with store prices and a trial sentence, a remote `PaywallView`, and how to choose.
+- [In-app purchases in Capacitor and Ionic: which plugin to use](capacitor-ionic-in-app-purchases.md): `cordova-plugin-purchase`, `@capgo/native-purchases` and `@revenuecat/purchases-capacitor` compared, the server each needs, code side by side, and the native steps people miss, from the In-App Purchase capability to Android's `launchMode`.
+
 ## 2026-12-14
 - [What happens to in-app purchases when your backend is down](in-app-purchases-when-backend-is-down.md): StoreKit 2 unfinished transactions and `Transaction.updates`, Google Play's three-day acknowledgement rule, the RevenueCat SDK's cache and Offline Entitlements, what RevenueCat's incident reports say, why 5xx beats 4xx, store notification retries, and an eight-step checklist.
 - [How to build a paywall in React Native and Expo that passes App Review](react-native-expo-paywall.md): what Apple and Google require on the screen, a custom component with store prices and a full trial sentence, a remote paywall with `presentPaywallIfNeeded` and `RevenueCatUI.Paywall`, what Expo Go can and cannot do, and why App Review sees an empty paywall.
