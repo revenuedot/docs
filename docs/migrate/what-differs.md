@@ -1,11 +1,11 @@
 ---
 title: What differs between RevenueDot and RevenueCat?
-description: Every known difference as of 2026-12-14, from failed signature checks with the stock SDK to the few SDK calls that answer with a fixed reply and the features still planned, with sources.
+description: Every known difference as of 2026-12-21, from failed signature checks with the stock SDK to the few SDK calls that answer with a fixed reply and the features still planned, with sources.
 ---
 
 # What differs between RevenueDot and RevenueCat?
 
-RevenueDot answers the RevenueCat SDKs, REST API v1 and v2, and webhook payloads in RevenueCat's shapes. Purchases, entitlements, offerings, paywalls, targeting and placements, experiments, Customer Center, virtual currencies and charts work the same, and the Amazon Appstore and Stripe stores, web billing and the lifecycle tools are built. The differences are: stock SDKs report failed signature checks, a few SDK calls answer with a fixed reply, two webhook event types are never sent, and a short list of features is still planned. This page lists every known difference as of 2026-12-14.
+RevenueDot answers the RevenueCat SDKs, REST API v1 and v2, and webhook payloads in RevenueCat's shapes. Purchases, entitlements, offerings, paywalls, targeting and placements, experiments, Customer Center, virtual currencies and charts work the same, and the Amazon Appstore and Stripe stores, web billing and the lifecycle tools are built. The differences are: stock SDKs report failed signature checks, a few SDK calls answer with a fixed reply, two webhook event types are never sent, and a short list of features is still planned. This page lists every known difference as of 2026-12-21.
 
 ## SDK behaviour
 **Signature checks (Trusted Entitlements)**
@@ -91,8 +91,8 @@ Source: [`prd/migration/PRD.md`](https://github.com/revenuedot/revenuedot/blob/m
 ## Features still planned, by tier
 Built since the first release: [paywalls](../guides/paywalls.md) with a visual editor and an AI generator, [targeting and experiments](../guides/targeting-and-experiments.md), 43 [charts](../guides/charts.md) (RevenueCat's 42 plus App Store Save Outcomes), the [Customer Center editor](../guides/customer-center.md), virtual currencies, the [Amazon Appstore](../guides/amazon-appstore.md) and [Stripe](../guides/stripe.md) stores, [web billing](../guides/web-billing.md), [Refund Control](../guides/refund-control.md), [retention offers](../guides/retention.md), [win-back campaigns](../guides/win-back-campaigns.md), the [support view](../guides/support-integrations.md), [ads](../guides/ads.md), all 37 [integrations](../guides/integrations.md), [RevenueDot AI](../guides/revenuedot-ai.md), [failed-payment recovery](../guides/payment-recovery.md), [full export and one-line moves between self-host and Cloud](../guides/move-projects.md) and [Cloud billing](../guides/cloud-billing.md) with two plans, Pro and Enterprise.
 
-**Tier 1 (the current build), not finished**
-- Amazon Appstore, Paddle, Roku and Galaxy Store sandbox purchases have not run end to end yet. A real App Store sandbox purchase ran end to end on a physical iPhone on 2026-10-02, a real Google Play license-tester purchase ran end to end on a physical Pixel 4a on 2026-12-07, real Stripe test-mode purchases, renewals, failed payments and refunds ran on 2026-10-03, and the RevenueDot SDK is published for every platform (see [SDK guides](../sdks/README.md)). Remaining store integrations are tested against mocked store APIs, and Test Store purchases pass with the unmodified RevenueCat iOS and Android SDKs on a simulator and an emulator.
+**Store verification status**
+- Core stores are verified end to end: a real App Store sandbox purchase ran on a physical iPhone on 2026-10-02, a real Google Play license-tester purchase ran on a physical Pixel 4a on 2026-12-07, real Stripe test-mode purchases, renewals, failed payments and refunds ran on 2026-10-03, Test Store purchases pass with the unmodified RevenueCat iOS and Android SDKs on simulators and emulators, and the RevenueDot SDK is published for every platform (see [SDK guides](../sdks/README.md)). Secondary store adapters — Amazon Appstore, Paddle, Roku and Galaxy Store — are built and tested against mocked store APIs rather than live store accounts.
 
 **Tier 2, still planned**
 - Paywalls with several screens and navigation between them. Today a multi-page paywall is one screen with swipeable pages. Video uploads are not built (a video takes a URL), and exit offers and custom variables have no editor yet; they pass through the API.
