@@ -9,6 +9,11 @@ author: RevenueDot team
 
 Posts from the team building RevenueDot, an open-source (AGPL-3.0) backend for in-app purchases and subscriptions that works with the RevenueCat SDK, free to start on [RevenueDot Cloud](https://app.revenuedot.app/signup). Newest first.
 
+## 2026-12-28
+- [How to set up Google Play real-time developer notifications](google-play-real-time-developer-notifications.md): the Pub/Sub topic and Publisher role, push vs pull, the message format, `subscriptionsv2` after every notification, OIDC push auth, retries, the domain restricted sharing error, and two backends on one topic.
+- [How to build a paywall in Jetpack Compose that passes review](jetpack-compose-paywall.md): what Google Play's subscriptions policy requires on a paywall, from the billed price before any per-month figure to a visible close button, a custom Compose screen with the RevenueDot SDK or Play Billing's offer tokens, a remote paywall with `Paywall`, `PaywallDialog` or `PaywallActivityLauncher`, and testing with license testers.
+- [How to add in-app subscriptions to a Kotlin Multiplatform app](kotlin-multiplatform-in-app-subscriptions.md): `purchases-kmp-core` in `commonMain`, why iOS no longer needs CocoaPods or Swift Package Manager, platform keys with `expect`/`actual`, offerings, purchase and restore, a Compose Multiplatform paywall, and how the SDK compares with `kmp-iap` and your own StoreKit 2 and Play Billing code.
+
 ## 2026-12-21
 - [Migrate from Apphud to an open-source backend (RevenueDot)](migrate-from-apphud.md): what moves, turning Apphud's daily ETL export into a RevenueDot import, importing App Store subscribers from Apple without the export, the SDK swap with the same user ids, notification routing in both directions, and where Apphud is stronger.
 - [How to build a paywall in SwiftUI that passes App Review](swiftui-paywall.md): what Apple requires on the screen, Apple's `SubscriptionStoreView` with restore and policy links, recording its purchases with `recordPurchase`, a custom view with store prices and a trial sentence, a remote `PaywallView`, and how to choose.

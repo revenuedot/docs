@@ -51165,6 +51165,11 @@ Description: Posts from the RevenueDot team about building RevenueDot Cloud, an 
 
 Posts from the team building RevenueDot, an open-source (AGPL-3.0) backend for in-app purchases and subscriptions that works with the RevenueCat SDK, free to start on [RevenueDot Cloud](https://app.revenuedot.app/signup). Newest first.
 
+## 2026-12-28
+- [How to set up Google Play real-time developer notifications](https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-real-time-developer-notifications.md): the Pub/Sub topic and Publisher role, push vs pull, the message format, `subscriptionsv2` after every notification, OIDC push auth, retries, the domain restricted sharing error, and two backends on one topic.
+- [How to build a paywall in Jetpack Compose that passes review](https://raw.githubusercontent.com/revenuedot/docs/main/blog/jetpack-compose-paywall.md): what Google Play's subscriptions policy requires on a paywall, from the billed price before any per-month figure to a visible close button, a custom Compose screen with the RevenueDot SDK or Play Billing's offer tokens, a remote paywall with `Paywall`, `PaywallDialog` or `PaywallActivityLauncher`, and testing with license testers.
+- [How to add in-app subscriptions to a Kotlin Multiplatform app](https://raw.githubusercontent.com/revenuedot/docs/main/blog/kotlin-multiplatform-in-app-subscriptions.md): `purchases-kmp-core` in `commonMain`, why iOS no longer needs CocoaPods or Swift Package Manager, platform keys with `expect`/`actual`, offerings, purchase and restore, a Compose Multiplatform paywall, and how the SDK compares with `kmp-iap` and your own StoreKit 2 and Play Billing code.
+
 ## 2026-12-21
 - [Migrate from Apphud to an open-source backend (RevenueDot)](https://raw.githubusercontent.com/revenuedot/docs/main/blog/migrate-from-apphud.md): what moves, turning Apphud's daily ETL export into a RevenueDot import, importing App Store subscribers from Apple without the export, the SDK swap with the same user ids, notification routing in both directions, and where Apphud is stronger.
 - [How to build a paywall in SwiftUI that passes App Review](https://raw.githubusercontent.com/revenuedot/docs/main/blog/swiftui-paywall.md): what Apple requires on the screen, Apple's `SubscriptionStoreView` with restore and policy links, recording its purchases with `recordPurchase`, a custom view with store prices and a trial sentence, a remote `PaywallView`, and how to choose.
@@ -55302,6 +55307,270 @@ Add a license tester in the Play Console and buy with **Slow test card, approves
 
 ---
 
+# How to set up Google Play real-time developer notifications
+
+Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-real-time-developer-notifications.md
+Description: Set up Google Play real-time developer notifications with Pub/Sub, read the message, check push tokens, fix the org policy error and feed two backends at once.
+
+To set up Google Play real-time developer notifications, create a Pub/Sub topic in Google Cloud, give `google-play-developer-notifications@system.gserviceaccount.com` the Pub/Sub Publisher role on it, add a push subscription that points at your server, and paste the full topic name into Play Console under **Monetize with Play, Monetization setup**. Then click **Send test notification**. Each message only says that a purchase changed, so your server must call `purchases.subscriptionsv2.get` with the purchase token to learn the new state.
+
+This post is for Android, Flutter, React Native and Expo teams with a backend. It covers setup, the message, push authentication, retries, common errors and feeding two backends during a migration. Every fact about Google and RevenueCat links its source and was checked on December 28, 2026. For Apple's side, read our post on [App Store Server Notifications V2](https://raw.githubusercontent.com/revenuedot/docs/main/blog/app-store-server-notifications-v2.md).
+
+![Two columns: the five steps to set up Google Play real-time developer notifications with Pub/Sub, and the five usual reasons they fail](https://github.com/revenuedot/docs/blob/main/blog/assets/google-play-real-time-developer-notifications/cover.svg)
+
+## The short answer
+
+- **Google Play publishes to your Pub/Sub topic.** You create it in your own Google Cloud project, once for each app ([Android Developers](https://developer.android.com/google/play/billing/getting-ready#configure-rtdn)).
+- **Google's account needs one role.** Grant `google-play-developer-notifications@system.gserviceaccount.com` the **Pub/Sub Publisher** role on the topic (same source).
+- **The message has no status.** It carries a type and a purchase token, and Google says to call the Developer API after each one ([Android Developers](https://developer.android.com/google/play/billing/rtdn-reference)).
+- **A 2xx answer acknowledges a push.** Any other status makes Pub/Sub send it again ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/push)).
+- **New organizations often block the grant.** Since May 3, 2024, new Google Cloud organizations allow IAM roles only for their own domain by default ([Google Cloud](https://docs.cloud.google.com/resource-manager/docs/organization-policy/restricting-domains)).
+- **Two backends can read one topic.** Give the topic two subscriptions, and each gets every message ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/pubsub-basics)).
+
+## How to set it up, step by step
+
+Real-time developer notifications (RTDN) tell your server about events that happen while the app is closed, such as renewals and refunds, so you do not have to poll the Developer API. Every step below comes from Google's [setup guide](https://developer.android.com/google/play/billing/getting-ready#configure-rtdn). For where RTDN fits in a whole app, see our [Android subscriptions tutorial](https://raw.githubusercontent.com/revenuedot/docs/main/blog/android-google-play-billing-subscriptions.md).
+
+1. **Pick a Google Cloud project with the Pub/Sub API turned on.** It can be the project that holds your Play Developer API service account, or a separate one for each app.
+2. **Create a topic,** for example `play-rtdn`. Its full name is `projects/{project_id}/topics/play-rtdn`. You may also create a second topic only for license tester purchases, which keeps test traffic out of production.
+3. **Grant publish rights.** Open the topic's permissions, add `google-play-developer-notifications@system.gserviceaccount.com` and give it **Pub/Sub Publisher**. Do the same on a test topic. If Google Cloud refuses, see [the domain restricted sharing error](https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-real-time-developer-notifications.md#how-to-fix-the-domain-restricted-sharing-error).
+4. **Create a subscription** on the topic, with delivery type **Push** and your HTTPS endpoint.
+5. **Turn on RTDN in Play Console.** Open your app, then **Monetize with Play, Monetization setup**, and select **Enable real-time notifications**.
+6. **Choose the content.** **Subscriptions and voided purchases only** leaves out one-time products. **Subscriptions, voided purchases, and all one-time products** adds events such as `ONE_TIME_PRODUCT_PURCHASED`. Pick the second if you sell one-time products.
+7. **Paste the full topic name** into **Default topic name**. For a test topic, select **Use the dedicated routing topic below for license test purchases** and enter its name too.
+8. **Click Send test notification,** check that your endpoint got the message, and click **Save changes**.
+
+A **push** subscription POSTs each message to your endpoint; with **pull**, your server asks Pub/Sub for messages. Google says pull is for large volumes, "which generally don't apply to RTDN" (same source). Pub/Sub's guide adds that pull suits servers that cannot offer a public HTTPS endpoint with a certificate that is not self-signed ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/subscriber)). For most apps, push to the backend that already checks purchases is the simplest choice.
+
+## What the message looks like
+
+A push arrives as JSON. The notification is base64 in `message.data` ([Android Developers](https://developer.android.com/google/play/billing/rtdn-reference)):
+
+```json
+{
+  "message": {
+    "data": "eyJ2ZXJzaW9uIjoiMS4wIiwicGFja2FnZU5hbWUiOiJjb20uZXhhbXBsZS5hcHAi...",
+    "messageId": "136969346945",
+    "publishTime": "2026-12-28T08:54:03.120Z"
+  },
+  "subscription": "projects/my-project/subscriptions/play-rtdn-push"
+}
+```
+
+Decoded, `data` is a `DeveloperNotification` with `version`, `packageName`, `eventTimeMillis` and exactly one of these fields (same source):
+
+| Field | When Google sends it | What is inside |
+|---|---|---|
+| `subscriptionNotification` | A subscription changed | `notificationType` (a number) and `purchaseToken` |
+| `oneTimeProductNotification` | A one-time product was bought or canceled, if you chose that content | `notificationType`, `purchaseToken` and `sku` |
+| `voidedPurchaseNotification` | A purchase was refunded, charged back or revoked | `purchaseToken`, `orderId`, `productType` and `refundType` |
+| `testNotification` | You clicked **Send test notification** | Only `version` |
+| `pendingRefundReviewNotification` | A chargeback needs your review | A `pendingRefundToken` and the order ID |
+
+A new subscription looks like this:
+
+```json
+{
+  "version": "1.0",
+  "packageName": "com.example.app",
+  "eventTimeMillis": "1798448043120",
+  "subscriptionNotification": { "version": "1.0", "notificationType": 4, "purchaseToken": "PURCHASE_TOKEN" }
+}
+```
+
+Type 4 is `SUBSCRIPTION_PURCHASED`. Our [notification pages](https://raw.githubusercontent.com/revenuedot/docs/main/docs/notifications/README.md) explain every type, such as [SUBSCRIPTION_PURCHASED](https://raw.githubusercontent.com/revenuedot/docs/main/docs/notifications/google-subscription-purchased.md), [ONE_TIME_PRODUCT_PURCHASED](https://raw.githubusercontent.com/revenuedot/docs/main/docs/notifications/google-one-time-product-purchased.md) and [VOIDED_PURCHASE](https://raw.githubusercontent.com/revenuedot/docs/main/docs/notifications/google-voided-purchase.md). Refunds have their own post: [Google Play refunds and chargebacks](https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-refunds-and-chargebacks.md).
+
+Google's reference warns that it may add fields, so do not parse strictly, and recommends checking `messageId` for repeats to save API calls.
+
+## Why you must call subscriptionsv2 after every notification
+
+The message has no state, no expiry date and, for subscriptions, no product ID. Google says these notifications "tell you only that the purchase state changed" ([Android Developers](https://developer.android.com/google/play/billing/rtdn-reference)). So for every `subscriptionNotification`, call `purchases.subscriptionsv2.get` with the package name and token. Google calls it "the source of truth for subscription management" ([Android Developers](https://developer.android.com/google/play/billing/lifecycle/subscriptions)). It returns the `subscriptionState`, such as `SUBSCRIPTION_STATE_ACTIVE`, the `acknowledgementState`, and line items with each `expiryTime`. The older `purchases.subscriptions.get` is deprecated for reading state (same source).
+
+Reading the state from Google also means a late or repeated message cannot roll a customer back. A new purchase also needs acknowledgement within three days, or Google refunds it (same source). Our post on [acknowledging Google Play purchases](https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-acknowledge-purchases.md) covers that, and the code below includes it.
+
+## Node.js code that receives the push and calls subscriptionsv2
+
+This Express handler checks the push token, decodes the message, reads the purchase with the `googleapis` package, and answers so that Pub/Sub retries only what can still succeed. It needs a Play service account; our [server-side validation post](https://raw.githubusercontent.com/revenuedot/docs/main/blog/server-side-receipt-validation.md) shows how to create one.
+
+```js
+// npm install express googleapis google-auth-library
+import express from "express";
+import { google } from "googleapis";
+import { OAuth2Client } from "google-auth-library";
+
+const PACKAGE_NAME = "com.example.app";
+const AUDIENCE = "https://api.example.com/play/rtdn";                 // the audience set on the push subscription
+const PUSH_ACCOUNT = "pubsub-push@my-project.iam.gserviceaccount.com"; // the service account set on it
+
+const play = google.androidpublisher({
+  version: "v3",
+  auth: new google.auth.GoogleAuth({
+    keyFile: "play-service-account.json",
+    scopes: ["https://www.googleapis.com/auth/androidpublisher"],
+  }),
+});
+const oidc = new OAuth2Client();
+const seen = new Set(); // use your database in production
+
+const app = express();
+app.post("/play/rtdn", express.json(), async (req, res) => {
+  // 1. Only accept pushes that carry a Google-signed token from our subscription.
+  try {
+    const token = (req.get("authorization") ?? "").replace(/^Bearer /, "");
+    const ticket = await oidc.verifyIdToken({ idToken: token, audience: AUDIENCE }); // checks signature, expiry, issuer
+    const claims = ticket.getPayload();
+    if (claims?.email !== PUSH_ACCOUNT || claims.email_verified !== true) return res.sendStatus(403);
+  } catch {
+    return res.sendStatus(401);
+  }
+
+  // 2. Decode. A message we can never use is acknowledged, so it stops coming back.
+  const { message } = req.body ?? {};
+  let n;
+  try {
+    n = JSON.parse(Buffer.from(message.data, "base64").toString("utf8"));
+  } catch {
+    return res.sendStatus(204);
+  }
+  if (n.packageName !== PACKAGE_NAME || seen.has(message.messageId)) return res.sendStatus(204);
+
+  try {
+    if (n.testNotification) {
+      console.log("Play Console test notification arrived");
+    } else if (n.subscriptionNotification) {
+      const { purchaseToken, notificationType } = n.subscriptionNotification;
+      const { data: sub } = await play.purchases.subscriptionsv2.get({ packageName: PACKAGE_NAME, token: purchaseToken });
+      await saveSubscription(purchaseToken, sub); // subscriptionState, lineItems[].expiryTime, linkedPurchaseToken
+
+      if (sub.subscriptionState === "SUBSCRIPTION_STATE_ACTIVE" && sub.acknowledgementState === "ACKNOWLEDGEMENT_STATE_PENDING") {
+        await play.purchases.subscriptions.acknowledge({
+          packageName: PACKAGE_NAME, subscriptionId: sub.lineItems[0].productId, token: purchaseToken, requestBody: {},
+        });
+      }
+      console.log(`type ${notificationType}: ${sub.subscriptionState}`);
+    } else if (n.oneTimeProductNotification) {
+      const { purchaseToken, sku } = n.oneTimeProductNotification;
+      const { data: purchase } = await play.purchases.products.get({ packageName: PACKAGE_NAME, productId: sku, token: purchaseToken });
+      await saveOneTimePurchase(purchaseToken, purchase); // purchaseState 0 purchased, 1 canceled, 2 pending
+    } else if (n.voidedPurchaseNotification) {
+      await revokeAccess(n.voidedPurchaseNotification.purchaseToken, n.voidedPurchaseNotification.orderId);
+    }
+    seen.add(message.messageId);
+    return res.sendStatus(204);
+  } catch (e) {
+    // Google does not know this token: retrying will not help.
+    if ([400, 404, 410].includes(e.response?.status)) return res.sendStatus(204);
+    // Anything else (Google down, our database down): answer 500 so Pub/Sub delivers it again.
+    console.error(e);
+    return res.sendStatus(500);
+  }
+});
+
+app.listen(8080);
+```
+
+`saveSubscription`, `saveOneTimePurchase` and `revokeAccess` are your own functions. The method names match the `androidpublisher` v3 client in `googleapis`. Without push authentication, remove step 1. A fake message still cannot grant access, because the handler only trusts what Google's API returns.
+
+## How to authenticate push requests with an OIDC token and audience
+
+By default, anyone who learns your URL can post to it. With authentication turned on, Pub/Sub signs an OpenID Connect token and sends it in the `Authorization` header as a bearer token ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions)). The setup, from that page:
+
+1. **Pick a service account for the token,** such as `pubsub-push@my-project.iam.gserviceaccount.com`.
+2. **Grant the roles.** The Pub/Sub service agent needs **Service Account Token Creator** on that account. Whoever edits the subscription needs `iam.serviceAccounts.actAs` on it, for example through **Service Account User**.
+3. **Set an audience.** On the subscription, turn on **Enable authentication**, choose the account and enter an audience. The field is optional, so set it to a value you will check, such as your endpoint URL.
+4. **Check the token on your server.** Verify the signature, check that the audience and email match the subscription, and check that `email_verified` is true. Google's samples accept only `accounts.google.com` or `https://accounts.google.com` as the issuer.
+
+`verifyIdToken` in `google-auth-library` checks the signature, expiry, audience and issuer, so the code only adds the email checks. The email matters because it ties the token to an account in your project. Google notes that a token "may be up to an hour old", so do not reject slightly old tokens.
+
+## Retries, acknowledgement deadlines and how long messages wait
+
+With push, your HTTP answer is the acknowledgement. Pub/Sub treats 102, 200, 201, 202 and 204 as success. Any other status, or no answer before the deadline, makes it send the message again, and it slows a failing subscription down with a delay of 100 milliseconds to 60 seconds ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/push)). These subscription settings matter for RTDN ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/subscription-properties)):
+
+| Setting | Default | Range | What to do |
+|---|---|---|---|
+| Acknowledgement deadline | 10 seconds | 10 to 600 seconds | Raise it if your handler calls Google and a database before it answers |
+| Message retention | 7 days | 10 minutes to 31 days | Raise it, so a long outage does not lose renewals |
+| Retry policy | Retry immediately | Or exponential backoff | Use backoff; the minimum defaults to 10 seconds and the maximum to 600 |
+| Dead-letter topic | Off | 5 to 100 delivery attempts | Turn it on to keep messages your code keeps failing |
+| Expiration period | 31 days without activity | Or never expire | Set it to never expire, so a quiet test app keeps its subscription |
+
+Delivery is at-least-once, so a message "may sometimes be delivered out of order or more than once" ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/subscription-overview)). The `messageId` check and the call to `subscriptionsv2.get` handle both.
+
+## How to fix the domain restricted sharing error
+
+The most common setup error comes at step 3. You add `google-play-developer-notifications@system.gserviceaccount.com` to the topic, and Google Cloud refuses with "One or more users named in the policy do not belong to a permitted customer."
+
+That is domain restricted sharing, an organization policy that limits who can receive IAM roles. Google says the `iam.allowedPolicyMemberDomains` constraint is enforced by default for organizations created on or after May 3, 2024, "with your domain listed as the only allowed value" ([Google Cloud](https://docs.cloud.google.com/resource-manager/docs/organization-policy/restricting-domains)). Google's own account is outside your domain, so the grant fails. Google's RTDN guide says to add an exception for it ([Android Developers](https://developer.android.com/google/play/billing/getting-ready#configure-rtdn)). The fix, from the domain restriction page:
+
+1. **Find someone with Organization Policy Administrator** (`roles/orgpolicy.policyAdmin`) on the organization. A project owner alone cannot change the policy.
+2. **With the newer `iam.managed.allowedPolicyMembers` constraint,** add the account's principal identifier to the allowed members.
+3. **With the legacy constraint,** whose allowed values are customer IDs, either set a project policy with **Override parent's policy** that lets the grant through, or remove the policy, grant the role and apply the policy again.
+4. **Grant the role,** then click **Send test notification** to confirm.
+
+In one RevenueCat community thread, Play Console failed to publish until a developer added the Google Play account to the project, and then "it is working now" ([RevenueCat Community](https://community.revenuecat.com/tips-discussion-56/google-developer-4214)).
+
+## Why notifications never arrive
+
+Work through these in order:
+
+1. **The test publish fails in Play Console.** Google says to check the topic name and the Publisher role ([Android Developers](https://developer.android.com/google/play/billing/getting-ready#configure-rtdn)). A short name like `play-rtdn` instead of `projects/my-project/topics/play-rtdn` is a common slip.
+2. **The test works, but your endpoint sees nothing.** Check that the topic has a push subscription and that its endpoint is your exact public HTTPS URL, then look at the subscription's delivery errors in Cloud Console.
+3. **Your endpoint answers with an error.** Pub/Sub retries and backs off. A 401 or 403 from your token check usually means the audience or service account differs from what your server expects.
+4. **Tests arrive, but test purchases do not.** With a dedicated license test topic, test purchases go there, and Google keeps retrying that topic instead of falling back to the default one (same source).
+5. **One-time products never arrive.** The content setting is **Subscriptions and voided purchases only**.
+6. **A new subscription missed earlier messages.** Only messages published after a subscription exists reach it ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/subscription-overview)).
+7. **Notifications stopped after a quiet month.** A subscription with no activity, such as successful pushes, expires after 31 days by default ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/subscription-properties)).
+8. **Only one app sends notifications.** RTDN is set up for each app on its own in Play Console.
+
+## How to send notifications to two backends during a migration
+
+Play Console takes one default topic per app, but a topic can have many subscriptions, and each gets a copy of every message ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/pubsub-basics)). To run an old and a new backend side by side, add a second push subscription with the new backend's URL. Nothing changes in Play Console.
+
+- **Create it before you need it.** It only receives messages published after it exists.
+- **Both backends call Google.** That doubles your Developer API calls, and Google warns that wasteful use can lead to quota limits ([Android Developers](https://developer.android.com/google/play/billing/getting-ready#configure-rtdn)). Skip repeated message IDs in both.
+- **Let one backend act on customers.** Both can read and store, but only the old one should send emails or grant credits until you switch.
+- **Check `acknowledgementState` first,** as the code above does, so the second backend skips purchases already acknowledged.
+
+This needs the topic in a project you control. Otherwise, receive in one system and forward a copy to the other.
+
+## Do it with RevenueDot
+
+RevenueDot is an open-source backend for in-app purchases and subscriptions on the App Store, Google Play and the web. For Google Play it is the endpoint of your push subscription and does the server work in this post:
+
+- **The URL is ready.** Each Google Play app has a notification URL, `https://api.revenuedot.app/v1/notifications/google/{app_id}` on Cloud. Give it to your push subscription and send the test notification, and the app's notification status turns **Ready**. The [Google Play setup guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/google-play.md) has every step.
+- **It reads the state from Google.** RevenueDot stores each raw message once by message ID, reads the purchase again with `purchases.subscriptionsv2.get` or the one-time product API, and acknowledges new purchases. Voided-purchase notifications record refunds, and a daily job asks Google for voided purchases of the last 30 days as a backup.
+- **It answers Pub/Sub on purpose.** 200 when a message is handled, a repeat, for another package or about an invalid token, so Pub/Sub stops. 500 or 503 for temporary failures, so Pub/Sub delivers again.
+- **Push authentication is optional.** Save `pubsub_audience` and `pubsub_service_account` on the app with the API (the dashboard has no field yet), and a push without a valid Google-signed token for them gets 401. Without both, a message RevenueDot cannot use, such as one for another package, counts as a rejected request: the app page lists it, and it never changes the notification status.
+- **It forwards a copy.** With `notification_forward_url` set, RevenueDot copies the exact body of each new message to that URL in the background, with a 10-second timeout, and shows the last forward's status on the app page. The copy has no `Authorization` header, so the receiver must accept posts without a push token. See [stores/google/notifications.ts](https://github.com/revenuedot/revenuedot/blob/main/apps/server/src/stores/google/notifications.ts).
+
+If notifications do not show up, see [store notifications not arriving](https://raw.githubusercontent.com/revenuedot/docs/main/docs/help/store-notifications-not-arriving.md).
+
+To be clear about where this stands: one real Google Play license-tester purchase has run end to end against RevenueDot Cloud, on a physical Pixel 4a on 2026-12-07, where RevenueDot verified the token with `subscriptionsv2` and the app showed its entitlement as active. RevenueDot Cloud also processes the live production store notifications of a real app in a dual run with RevenueCat, and forwards them to RevenueCat. The other Google Play paths are tested against a copy of Google's API.
+
+New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md). Its code says `import RevenueCat` because it is built from RevenueCat's MIT-licensed SDK, and it needs no RevenueCat account. To send a first test purchase, see [testing with Play license testers](https://raw.githubusercontent.com/revenuedot/docs/main/blog/sandbox-testing-in-app-purchases.md).
+
+**Switching from RevenueCat? Keep your SDK and change one line.** An app that ships the RevenueCat SDK points its proxy URL at RevenueDot and keeps its code, offerings and customers. For notifications, add a second push subscription to your topic, or let RevenueDot forward each message to RevenueCat, as the [dual-run guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/dual-run.md) explains. See [migrating without data loss](https://raw.githubusercontent.com/revenuedot/docs/main/blog/migrating-from-revenuecat-without-data-loss.md) and the [comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat). RevenueCat is free under $2,500 of monthly tracked revenue and then charges 1% of all of it ([RevenueCat](https://www.revenuecat.com/pricing)).
+
+[Start for free on RevenueDot Cloud](https://app.revenuedot.app/signup). Building and testing are free, no card needed. Add a card when you go live; Pro costs $0 until your apps make $10,000 a month. See [pricing](https://revenuedot.app/pricing).
+
+## FAQ
+
+### Why can't I add google-play-developer-notifications@system.gserviceaccount.com to my topic?
+
+Your Google Cloud organization most likely enforces domain restricted sharing, which is on by default for organizations created on or after May 3, 2024. An Organization Policy Administrator must allow the account or override the policy on the project ([Google Cloud](https://docs.cloud.google.com/resource-manager/docs/organization-policy/restricting-domains)).
+
+### Does a Google Play notification tell me if the subscription is active?
+
+No. It carries a notification type and a purchase token. Call `purchases.subscriptionsv2.get` with the token to get the complete status ([Android Developers](https://developer.android.com/google/play/billing/rtdn-reference)).
+
+### Can two servers receive the same Google Play notifications?
+
+Yes. Add a second subscription to the same topic. Each subscription gets a copy of every message published after it was created ([Google Cloud](https://docs.cloud.google.com/pubsub/docs/pubsub-basics)).
+
+**About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
+
+---
+
 # How to handle Google Play refunds and chargebacks
 
 Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-refunds-and-chargebacks.md
@@ -56667,6 +56936,646 @@ Yes by default. At the end of the offer the subscription renews at the standard 
 ### How is an offer code different from a promotional offer?
 
 An offer code is redeemed by a code the customer holds, and Apple handles the redemption screen. A promotional offer is chosen by your app and needs a signature from your server. See [iOS promotional offers and the signature](https://raw.githubusercontent.com/revenuedot/docs/main/blog/ios-promotional-offers-signature.md).
+
+**About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
+
+---
+
+# How to build a paywall in Jetpack Compose that passes review
+
+Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/jetpack-compose-paywall.md
+Description: Build a Jetpack Compose paywall for Google Play: what the subscriptions policy requires on screen, a custom Kotlin screen with store prices and trial terms, a remote Paywall, and how to test.
+
+To build a paywall in Jetpack Compose that Google Play accepts, load your subscriptions from Google Play, show each plan with its full billed price and how often it bills, say how and when a free trial turns into a paid plan, give people a clear way to close the screen, and let them reach a page where they can cancel. You can write the screen yourself in Compose or show a remote paywall that you change without an app release. Both pass review when the required text is on the screen.
+
+This post is for Android developers adding subscriptions to a Kotlin app with Jetpack Compose, including teams that build with AI coding tools. It covers Google's rules, a custom Compose screen, a remote paywall, how to choose, and how to test. Every fact about Google and other vendors links its source and was checked on December 28, 2026. If your app also ships on iOS, Apple has its own rules, which our [SwiftUI paywall](https://raw.githubusercontent.com/revenuedot/docs/main/blog/swiftui-paywall.md) guide covers.
+
+![Two columns: what a Jetpack Compose paywall must show on Google Play, such as the billed price and a way to close it, and two ways to build it, a custom screen or a remote paywall](https://github.com/revenuedot/docs/blob/main/blog/assets/jetpack-compose-paywall/cover.svg)
+
+## The short answer
+
+- **Disclose the offer on the screen.** State the offer terms, the price and how often you bill. Google says users "should not have to perform any additional action to review the information" ([Google Play](https://support.google.com/googleplay/android-developer/answer/9900533?hl=en)).
+- **Lead with the price you bill.** Google lists annual plans that show their monthly cost most prominently as a violation (same source).
+- **Say how the trial converts.** Tell people how and when a free trial becomes a paid subscription (same source).
+- **Show a close button and a way to cancel.** Google flags a missing dismiss button and asks for an online way to cancel (same source).
+- **Read prices from Google Play.** `formattedPrice` includes the currency sign, so every country sees its own price ([Android Developers](https://developer.android.com/reference/com/android/billingclient/api/ProductDetails.PricingPhase)).
+- **Test with license testers.** Publish to a track before you create products, then buy with test cards ([Android Developers](https://developer.android.com/google/play/billing/getting-ready)).
+
+## What Google Play checks on a subscription screen
+
+Google's [subscriptions policy](https://support.google.com/googleplay/android-developer/answer/9900533?hl=en) applies to "in-app promotions, splash screens, and subscription plan selection screens", so your paywall is in scope. In short, it asks for four things:
+
+1. **The offer in full.** Disclose the offer terms, the cost, how often you bill, and whether the app needs the subscription to work. People should not have to tap anything to see this.
+2. **Clear trial terms.** For a free trial or an intro price, state how long it lasts, the price, and what it includes, and say when it converts to a paid plan, what that plan costs and how to cancel before it does.
+3. **A way to cancel.** The app must give access to "an easy-to-use, online method to cancel the subscription", such as a link to Google Play's subscription center in your settings.
+4. **Nothing misleading.** The policy says you "must not mislead users" about your subscription.
+
+The policy's list of violations works as a checklist. It names monthly plans that don't say they renew, annual plans that lead with a monthly cost, offers that hide the switch to a paid plan, and pricing that is only partly translated. Its examples also flag a dismiss button that is "missing or not clearly visible" and a price after the trial that is "hard to read" (same source).
+
+Two of these are easy to miss. A paywall that only closes with the system back button is a risk. The cancel link usually lives in settings, not on the paywall, and Google's page for managing subscriptions gives the address `https://play.google.com/store/account/subscriptions`, and you can add `?sku=your-sub-product-id&package=your-app-package` to open one subscription ([Android Developers](https://developer.android.com/google/play/billing/subscriptions)). Our post on [letting users cancel in your app](https://raw.githubusercontent.com/revenuedot/docs/main/blog/let-users-cancel-subscription-in-app.md) shows both stores.
+
+## Option 1: a custom Compose screen
+
+A custom screen suits a fixed design or a paywall at the end of onboarding. The screen below reads the current offering from the RevenueDot SDK, shows the billed price first, writes the trial as a sentence, and has close, restore and legal links.
+
+```kotlin
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.revenuecat.purchases.*   // the RevenueDot SDK keeps this package name
+import com.revenuecat.purchases.models.Period
+import com.revenuecat.purchases.models.StoreProduct
+import kotlinx.coroutines.launch
+
+@Composable
+fun ProPaywall(onUnlocked: () -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var packages by remember { mutableStateOf<List<Package>>(emptyList()) }
+    var selected by remember { mutableStateOf<Package?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val offering = runCatching { Purchases.sharedInstance.awaitOfferings().current }.getOrNull()
+        packages = offering?.availablePackages.orEmpty()
+        selected = offering?.annual ?: packages.firstOrNull()
+    }
+
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) {
+            Icon(Icons.Default.Close, contentDescription = "Close")
+        }
+        Text("Go Pro", style = MaterialTheme.typography.headlineLarge)
+        Text("Unlimited projects, sync across devices and every export format.")
+
+        packages.forEach { pkg ->
+            val product = pkg.product
+            OutlinedCard(
+                onClick = { selected = pkg },
+                border = BorderStroke(2.dp, if (pkg == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(product.name, style = MaterialTheme.typography.titleMedium)
+                    // The billed amount is the biggest price on the card
+                    Text("${product.price.formatted} ${perPeriod(product.period)}", style = MaterialTheme.typography.titleLarge)
+                    if (pkg.packageType == PackageType.ANNUAL) {
+                        product.formattedPricePerMonth()?.let {
+                            Text("Works out to $it a month", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+
+        selected?.let { Text(termsSentence(it.product), style = MaterialTheme.typography.bodySmall) }
+
+        Button(
+            onClick = {
+                val pkg = selected ?: return@Button
+                val activity = context.findActivity() ?: return@Button
+                scope.launch {
+                    busy = true
+                    try {
+                        val result = Purchases.sharedInstance.awaitPurchase(PurchaseParams.Builder(activity, pkg).build())
+                        if (result.customerInfo.entitlements["pro"]?.isActive == true) onUnlocked()
+                    } catch (e: PurchasesTransactionException) {
+                        // e.userCancelled is true when the customer closed Google's sheet
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            enabled = selected != null && !busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (busy) "Please wait" else "Continue") }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = {
+                scope.launch {
+                    val info = runCatching { Purchases.sharedInstance.awaitRestore() }.getOrNull()
+                    if (info?.entitlements?.get("pro")?.isActive == true) onUnlocked()
+                }
+            }) { Text("Restore") }
+            TextButton(onClick = { context.open("https://example.com/terms") }) { Text("Terms") }
+            TextButton(onClick = { context.open("https://example.com/privacy") }) { Text("Privacy") }
+        }
+    }
+}
+
+fun termsSentence(product: StoreProduct): String {
+    val price = "${product.price.formatted} ${perPeriod(product.period)}"
+    val trial = product.defaultOption?.freePhase?.billingPeriod
+        ?: return "$price. Renews automatically until you cancel in Google Play."
+    val unit = unitName(trial.unit) + if (trial.value > 1) "s" else ""
+    return "Free for ${trial.value} $unit, then $price. Renews automatically until you cancel in Google Play."
+}
+
+fun perPeriod(period: Period?): String = when {
+    period == null -> "once"
+    period.value == 1 -> "per ${unitName(period.unit)}"
+    else -> "every ${period.value} ${unitName(period.unit)}s"
+}
+
+fun unitName(unit: Period.Unit): String = when (unit) {
+    Period.Unit.DAY -> "day"
+    Period.Unit.WEEK -> "week"
+    Period.Unit.MONTH -> "month"
+    Period.Unit.YEAR -> "year"
+    Period.Unit.UNKNOWN -> "period"
+}
+
+fun Context.open(url: String) = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
+fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+```
+
+`awaitOfferings`, `awaitPurchase` and `awaitRestore` are the SDK's coroutine helpers ([purchases-android source](https://github.com/RevenueCat/purchases-android/blob/10.23.3/purchases/src/main/kotlin/com/revenuecat/purchases/CoroutinesExtensionsCommon.kt)). The price comes from `price.formatted` and the billing period from `period`, both read from Google Play, so every country sees its own currency ([StoreProduct](https://github.com/RevenueCat/purchases-android/blob/10.23.3/purchases/src/main/kotlin/com/revenuecat/purchases/models/StoreProduct.kt)).
+
+The trial sentence appears only when there is a trial to promise. `defaultOption`, the option the SDK buys by default, prefers the longest free trial and falls back to the base plan ([SubscriptionOptions](https://github.com/RevenueCat/purchases-android/blob/10.23.3/purchases/src/main/kotlin/com/revenuecat/purchases/models/SubscriptionOptions.kt)). `freePhase` is the first pricing phase with a price of zero ([SubscriptionOption](https://github.com/RevenueCat/purchases-android/blob/10.23.3/purchases/src/main/kotlin/com/revenuecat/purchases/models/SubscriptionOption.kt)). Google returns only offers the customer is eligible for, so someone who already had the trial sees the plain price ([Android Developers](https://developer.android.com/google/play/billing/integrate)). Our posts on [base plans and offers](https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-base-plans-and-offers.md) and [free trial eligibility](https://raw.githubusercontent.com/revenuedot/docs/main/blog/free-trial-eligibility-ios-android.md) go deeper.
+
+### The same screen with Google Play Billing directly
+
+If you call the Google Play Billing Library yourself, only the data source changes. Google's current release is 9.2.1, added as `com.android.billingclient:billing-ktx` for the Kotlin helpers ([Android Developers](https://developer.android.com/google/play/billing/getting-ready)). `queryProductDetailsAsync` returns each subscription with its eligible offers ([Android Developers](https://developer.android.com/google/play/billing/integrate)). Each offer has an offer token and a time-ordered list of pricing phases, and each phase has a `formattedPrice` and a `billingPeriod` in ISO 8601 form, such as `P1M` or `P1Y` ([SubscriptionOfferDetails](https://developer.android.com/reference/com/android/billingclient/api/ProductDetails.SubscriptionOfferDetails), [PricingPhases](https://developer.android.com/reference/com/android/billingclient/api/ProductDetails.PricingPhases), [PricingPhase](https://developer.android.com/reference/com/android/billingclient/api/ProductDetails.PricingPhase)).
+
+```kotlin
+import android.app.Activity
+import com.android.billingclient.api.BillingClient
+import com.android.billingclient.api.BillingFlowParams
+import com.android.billingclient.api.ProductDetails
+
+data class Plan(val product: ProductDetails, val offerToken: String, val price: String, val period: String, val trial: String?)
+
+// One Plan per eligible offer; the last phase is the price that renews
+fun ProductDetails.plans(): List<Plan> = subscriptionOfferDetails.orEmpty().map { offer ->
+    val phases = offer.pricingPhases.pricingPhaseList
+    val renewing = phases.last()
+    val free = phases.dropLast(1).firstOrNull { it.priceAmountMicros == 0L }
+    Plan(this, offer.offerToken, renewing.formattedPrice, renewing.billingPeriod, free?.billingPeriod)
+}
+
+// Opens Google's purchase sheet for the plan the customer picked
+fun buy(activity: Activity, client: BillingClient, plan: Plan) {
+    val params = BillingFlowParams.newBuilder()
+        .setProductDetailsParamsList(listOf(
+            BillingFlowParams.ProductDetailsParams.newBuilder()
+                .setProductDetails(plan.product)
+                .setOfferToken(plan.offerToken)
+                .build()
+        ))
+        .build()
+    client.launchBillingFlow(activity, params)
+}
+```
+
+The purchase arrives in `PurchasesUpdatedListener`. Google says to verify it, grant access, and acknowledge it ([Android Developers](https://developer.android.com/google/play/billing/integrate)). A purchase you never acknowledge is refunded, as our post on [acknowledging Google Play purchases](https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-acknowledge-purchases.md) explains. Google also warns that cached `ProductDetails` can make `launchBillingFlow()` fail (same source). Our [Android subscriptions tutorial](https://raw.githubusercontent.com/revenuedot/docs/main/blog/android-google-play-billing-subscriptions.md) covers the server side.
+
+## Option 2: a remote paywall with purchases-ui
+
+A remote paywall is designed in a dashboard and sent to the app as data, and the app draws it with native Compose views. You can change it without a release and test two designs against each other.
+
+The `purchases-ui` library draws these paywalls in three ways, all in the package `com.revenuecat.purchases.ui.revenuecatui` ([source](https://github.com/RevenueCat/purchases-android/tree/10.23.3/ui/revenuecatui/src/main/kotlin/com/revenuecat/purchases/ui/revenuecatui)):
+
+- **`Paywall(options)`** is a full-screen composable for your own navigation. `PaywallOptions.Builder` takes the function to call when it closes, and `setListener` reports purchases and restores ([PaywallOptions](https://github.com/RevenueCat/purchases-android/blob/10.23.3/ui/revenuecatui/src/main/kotlin/com/revenuecat/purchases/ui/revenuecatui/PaywallOptions.kt)).
+- **`PaywallDialog(options)`** shows the paywall as a dialog, full screen on phones. `setRequiredEntitlementIdentifier` makes it appear only for customers without that entitlement ([PaywallDialog](https://github.com/RevenueCat/purchases-android/blob/10.23.3/ui/revenuecatui/src/main/kotlin/com/revenuecat/purchases/ui/revenuecatui/PaywallDialog.kt)).
+- **`PaywallActivityLauncher`** opens the paywall in its own activity and returns a `PaywallResult`. The source says to create it in the activity's `onCreate` ([PaywallActivityLauncher](https://github.com/RevenueCat/purchases-android/blob/10.23.3/ui/revenuecatui/src/main/kotlin/com/revenuecat/purchases/ui/revenuecatui/activity/PaywallActivityLauncher.kt)).
+
+```kotlin
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import com.revenuecat.purchases.ui.revenuecatui.*
+import com.revenuecat.purchases.ui.revenuecatui.activity.*
+
+// In your navigation: a full-screen paywall
+@Composable
+fun PaywallScreen(onDone: () -> Unit) {
+    Paywall(PaywallOptions.Builder(dismissRequest = onDone).build())
+}
+
+// At launch: a dialog only for customers without Pro
+@Composable
+fun UpsellOnLaunch(onClosed: () -> Unit) {
+    PaywallDialog(
+        PaywallDialogOptions.Builder()
+            .setRequiredEntitlementIdentifier("pro")
+            .setDismissRequest(onClosed)
+            .build()
+    )
+}
+
+// From an activity: its own screen, with a result
+class MainActivity : ComponentActivity(), PaywallResultHandler {
+    private lateinit var paywallLauncher: PaywallActivityLauncher
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        paywallLauncher = PaywallActivityLauncher(this, this)
+        setContent { HomeScreen(onUpgrade = { paywallLauncher.launch() }) }
+    }
+
+    override fun onActivityResult(result: PaywallResult) {
+        when (result) {
+            is PaywallResult.Purchased, is PaywallResult.Restored -> showProFeatures()
+            is PaywallResult.Cancelled, is PaywallResult.Error -> Unit
+        }
+    }
+}
+```
+
+Google's rules still apply. Put the billed price and the trial sentence in the text. In this version of the library, `setShouldDisplayDismissButton` on `PaywallOptions` is ignored for component paywalls, the format RevenueDot serves, so the close button has to be part of the design itself (same source). Check the final screen on a phone before you submit.
+
+## Which option to choose
+
+| | Custom Compose screen | Remote paywall |
+|---|---|---|
+| Change without an app release | No | Yes |
+| A/B test designs | Only with your own flags | Yes, from the dashboard |
+| Layout control | Full | Within the editor's components |
+| Prices and trial text | You write them | The template fills them in |
+| Close button | You add it | You add it to the design |
+| Same design on iOS | No, you build it again in SwiftUI | Yes |
+
+Our [paywall A/B testing guide](https://raw.githubusercontent.com/revenuedot/docs/main/blog/paywall-ab-testing-guide.md) explains what to test first, and [paywall best practices for 2026](https://raw.githubusercontent.com/revenuedot/docs/main/blog/paywall-best-practices-2026.md) collects the layouts that measured best.
+
+## How to test a Compose paywall before you submit
+
+1. **Publish one build to a track first.** Google says you must publish a version that includes the Billing Library to any track, including internal testing, before you can set up products in Play Console ([Android Developers](https://developer.android.com/google/play/billing/getting-ready)).
+2. **Add license testers.** They can sideload debug builds if the package name matches Play Console, and they pay with test cards that charge no real money ([Android Developers](https://developer.android.com/google/play/billing/test/setup)).
+3. **Have every tester opt in.** Each tester opens the track's opt-in link, and a new release can take a few hours to reach them (same source).
+4. **Watch the clock on renewals.** For license testers, a monthly plan renews every 5 minutes, a yearly plan every 30 minutes, and a free trial lasts 3 minutes. A purchase that is not acknowledged is refunded after 3 minutes ([Android Developers](https://developer.android.com/google/play/billing/test/subscriptions)).
+5. **Test the trial more than once.** The Play Billing Lab app lets a license tester redeem a free trial again (same source) and change their Play country, so you can check long prices and other currencies ([Android Developers](https://developer.android.com/google/play/billing/test/setup)).
+6. **Try a normal account too.** Google advises it, so the app doesn't depend on test-only behavior ([Android Developers](https://developer.android.com/google/play/billing/test)).
+
+When the paywall shows no plans, the cause is almost always setup: no build on a track, a package name that doesn't match, a tester who has not opted in, or an inactive product. Our guides to [products that won't load](https://raw.githubusercontent.com/revenuedot/docs/main/blog/in-app-products-not-loading.md) and [sandbox testing](https://raw.githubusercontent.com/revenuedot/docs/main/blog/sandbox-testing-in-app-purchases.md) walk through each one.
+
+## Do it with RevenueDot
+
+RevenueDot is an open-source backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Both options above work with it:
+
+- **Custom screens.** The code in option 1 runs as written with the [RevenueDot SDK for Android](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/android.md): add `app.revenuedot.purchases:purchases:10.23.3` from Maven Central and pass your `goog_` key. RevenueDot verifies each purchase with Google and grants the entitlement. See [Connect Google Play](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/google-play.md).
+- **Remote paywalls.** The [paywalls guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/paywalls.md) describes eleven templates and an editor with Restore and close buttons. Add `purchases-ui` from the same group and publish a paywall to an offering.
+- **Experiments.** [Experiments](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/experiments.md) show each customer one of two to four offerings, each with its own paywall, and compare conversion, revenue and retention.
+
+To be clear about where this stands: a real Google Play license-tester purchase ran end to end against RevenueDot Cloud on a physical Pixel 4a on December 7, 2026. The app came from Play internal testing, bought a monthly plan in Google's purchase sheet, and the app then showed Pro as active. RevenueDot paywalls have been rendered by the UI SDK on the iOS simulator, but not yet on an Android device or emulator. The rest of the Google Play handling is tested against a copy of Google's API.
+
+New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md). Its Kotlin code imports `com.revenuecat.purchases` because it is built from RevenueCat's MIT-licensed SDK, and it needs no RevenueCat account.
+
+**Switching from RevenueCat? Keep your SDK and change one line.** An Android app that ships the RevenueCat SDK sets `Purchases.proxyURL` to RevenueDot's address before `Purchases.configure`, turns entitlement verification off, and keeps its code, offerings and customers. The [Android guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/android.md#switching-from-revenuecat-keep-your-sdk-and-change-one-line) has the full diff. RevenueCat paywalls are not imported, so you rebuild them in the editor. See the [comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat) and the [fee calculator](https://revenuedot.app/tools/revenuecat-fee-calculator). RevenueCat is free under $2,500 of monthly tracked revenue and then charges 1% of all of it ([RevenueCat](https://www.revenuecat.com/pricing)).
+
+[Start for free on RevenueDot Cloud](https://app.revenuedot.app/signup). Building and testing are free, no card needed. Add a card when you go live; Pro costs $0 until your apps make $10,000 a month. See [pricing](https://revenuedot.app/pricing).
+
+## FAQ
+
+### What must an Android subscription paywall show to pass Google Play review?
+
+The offer terms, the price and how often you bill, all visible without an extra tap. For a trial, show how long it lasts and when and at what price it converts. Add a visible close button, and give people a way to cancel inside the app ([Google Play](https://support.google.com/googleplay/android-developer/answer/9900533?hl=en)).
+
+### Can I show the monthly price of a yearly plan on Google Play?
+
+Yes, as long as it is not the most prominent price. Google lists annual plans that mainly show a monthly cost as a violation, so make the yearly total larger and put the monthly figure under it ([Google Play](https://support.google.com/googleplay/android-developer/answer/9900533?hl=en)).
+
+### Why does my Compose paywall show no products?
+
+Usually the setup is the cause. The app must be on a track before you can create products ([Android Developers](https://developer.android.com/google/play/billing/getting-ready)), and the package name must match Play Console while testers on a track opt in ([Android Developers](https://developer.android.com/google/play/billing/test/setup)). Our guide to [products that won't load](https://raw.githubusercontent.com/revenuedot/docs/main/blog/in-app-products-not-loading.md) lists every cause.
+
+### Can I change my Android paywall without an app update?
+
+Only with a remote paywall. A custom Compose screen is compiled into the app, while a paywall drawn by `Paywall` or `PaywallDialog` comes from the server and can change without a release.
+
+**About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
+
+---
+
+# How to add in-app subscriptions to a Kotlin Multiplatform app
+
+Source: https://raw.githubusercontent.com/revenuedot/docs/main/blog/kotlin-multiplatform-in-app-subscriptions.md
+Description: Add subscriptions to a Kotlin Multiplatform or Compose Multiplatform app for iOS and Android: Gradle setup, platform keys, offerings, purchase, restore and a paywall.
+
+To add in-app subscriptions to a Kotlin Multiplatform app, add a purchases SDK such as `purchases-kmp` to `commonMain` in Gradle, configure it once with the iOS key on iOS and the Android key on Android, then load the current offering, buy a package and check the customer's entitlement, all from shared Kotlin code. Since version 3.0 the SDK compiles the native iOS code into the library, so the Xcode project needs no CocoaPods or Swift Package Manager step. A backend checks each App Store and Google Play purchase and tells the app what the customer owns.
+
+This post is for developers who ship one Kotlin codebase to the App Store and Google Play, often with Compose Multiplatform for the UI, and want subscriptions on both stores. It covers the Gradle setup, the iOS build settings, platform keys with `expect` and `actual`, offerings, prices, purchase, entitlements, restore and a paywall in Compose, then compares the KMP options and lists common errors. Every fact about Apple, Google, JetBrains, RevenueCat and the other libraries links its source and was checked on December 28, 2026.
+
+![Subscriptions in Kotlin Multiplatform: what the shared code does on iOS and Android, and three ways to sell from a KMP app](https://github.com/revenuedot/docs/blob/main/blog/assets/kotlin-multiplatform-in-app-subscriptions/cover.svg)
+
+## The short answer
+
+- **Kotlin Multiplatform shares code, not stores.** JetBrains describes KMP as a way to share code across Android, iOS, desktop, web and server, and Compose Multiplatform as the way to share UI too ([Kotlin docs](https://kotlinlang.org/docs/multiplatform/kmp-overview.html)). Each store still has its own products and its own billing API.
+- **`purchases-kmp` is one dependency in `commonMain`.** The setup puts `purchases-kmp-core` in `commonMain` and opts the iOS source sets in to `ExperimentalForeignApi` ([RevenueCat install guide](https://www.revenuecat.com/docs/getting-started/installation/kotlin-multiplatform)).
+- **iOS needs no CocoaPods or Swift package.** Version 3.0.0 removed the `PurchasesHybridCommon` pod that older versions needed ([3.0.0 migration guide](https://github.com/RevenueCat/purchases-kmp/blob/main/migrations/3.0.0-MIGRATION.md)). The current README says the native iOS SDK is compiled into the library ([README](https://github.com/RevenueCat/purchases-kmp/blob/main/README.md)).
+- **The purchase calls are suspend functions.** `awaitOfferings`, `awaitPurchase`, `awaitCustomerInfo` and `awaitRestore` live in `com.revenuecat.purchases.kmp.ktx` ([source](https://github.com/RevenueCat/purchases-kmp/blob/3.10.1/core/src/commonMain/kotlin/com/revenuecat/purchases/kmp/ktx/Coroutines.kt)).
+- **A ready-made paywall is one composable.** `purchases-kmp-ui` adds `Paywall(options)` for Compose Multiplatform on Android and iOS ([RevenueCat paywall docs](https://www.revenuecat.com/docs/tools/paywalls/displaying-paywalls)).
+- **You can also write it yourself.** An `expect` declaration in common code with `actual` code over StoreKit 2 and Google Play Billing works, but you then own server checks, renewals and refunds.
+
+## Step 1: Create the subscription in each store
+
+Create the same plan in App Store Connect and in Google Play Console. Apple's [help page](https://developer.apple.com/help/app-store-connect/manage-subscriptions/offer-auto-renewable-subscriptions) covers the subscription group, product ID, duration and price. Google's [help page](https://support.google.com/googleplay/android-developer/answer/140504) covers the subscription, its base plan and its prices. A Google Play product ID in RevenueDot is `subscriptionId:basePlanId`, for example `pro:monthly`.
+
+These steps are the same for every framework, so we will not repeat them here. Our [SwiftUI tutorial](https://raw.githubusercontent.com/revenuedot/docs/main/blog/swiftui-subscriptions-tutorial.md) walks through App Store Connect, our [Android tutorial](https://raw.githubusercontent.com/revenuedot/docs/main/blog/android-google-play-billing-subscriptions.md) walks through Play Console, and [Google Play base plans and offers](https://raw.githubusercontent.com/revenuedot/docs/main/blog/google-play-base-plans-and-offers.md) explains how base plans work. Before your first release, read [how to submit your first in-app purchase for review](https://raw.githubusercontent.com/revenuedot/docs/main/blog/submit-first-in-app-purchase-for-review.md), which explains why the first subscription goes to App Review with an app version.
+
+## Step 2: Connect both stores and build the catalog
+
+In RevenueDot, add an App Store app and a Google Play app. The App Store app needs the bundle ID, an In-App Purchase key and the Version 2 notification URL ([App Store guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/app-store.md)). The Google Play app needs the package name, a service account key and a Pub/Sub subscription for notifications ([Google Play guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/google-play.md)).
+
+Then build the catalog. Add `pro_monthly` to the App Store app and `pro:monthly` to the Google Play app, create a `pro` entitlement with both products attached, and create a `default` offering with a monthly package that holds both products. One offering then serves both platforms ([offerings and packages](https://raw.githubusercontent.com/revenuedot/docs/main/docs/concepts/offerings-and-packages.md)).
+
+## Step 3: Add the SDK to commonMain in Gradle
+
+Add the RevenueDot SDK for Kotlin Multiplatform from Maven Central to your shared module. Version 3.10.1 is published under `app.revenuedot.purchases` ([Maven Central](https://central.sonatype.com/artifact/app.revenuedot.purchases/purchases-kmp-core)). Add `purchases-kmp-ui` only if you want the ready-made `Paywall` composable from Step 10.
+
+```kotlin
+// shared/build.gradle.kts (or composeApp/build.gradle.kts)
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation("app.revenuedot.purchases:purchases-kmp-core:3.10.1")
+            implementation("app.revenuedot.purchases:purchases-kmp-ui:3.10.1") // only for Paywall()
+        }
+        // The SDK calls native iOS code through generated bindings.
+        named { it.lowercase().startsWith("ios") }.configureEach {
+            languageSettings {
+                optIn("kotlinx.cinterop.ExperimentalForeignApi")
+            }
+        }
+    }
+}
+```
+
+The RevenueDot SDK is built from RevenueCat's open-source KMP SDK (MIT license), so your code imports `com.revenuecat.purchases.kmp.*` and calls `Purchases`. It sends every request to RevenueDot at `https://api.revenuedot.app` and needs no RevenueCat account ([fork README](https://github.com/revenuedot/purchases-kmp/blob/3.10.1-revenuedot/README.md), [Kotlin Multiplatform SDK guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/kotlin-multiplatform.md)). Its Android side is RevenueDot's Android SDK 10.22.1, and its iOS side compiles RevenueDot's iOS SDK 5.90.2.
+
+Version 3.10.1 needs Kotlin 2.3.20 or later, Android 6.0 (API 23) and iOS 13.0 ([fork README](https://github.com/revenuedot/purchases-kmp/blob/3.10.1-revenuedot/README.md)). RevenueCat's current docs add that `purchases-kmp-ui` needs Android API 24 and iOS 15 ([install guide](https://www.revenuecat.com/docs/getting-started/installation/kotlin-multiplatform)).
+
+On Android, set your Activity's `launchMode` to `standard` or `singleTop` in `AndroidManifest.xml`. RevenueCat's install guide explains that other modes can cancel a purchase when Google Play sends the customer to a banking app to confirm it (same source).
+
+## Step 4: Set up the iOS side (there is nothing to link)
+
+Many older tutorials tell you to add `PurchasesHybridCommon` to the Xcode project with CocoaPods or Swift Package Manager. That step is gone. The 3.0.0 migration guide tells apps to remove that pod or package, and says the release "makes integrating the SDK on iOS much easier" ([migration guide](https://github.com/RevenueCat/purchases-kmp/blob/main/migrations/3.0.0-MIGRATION.md)). In the source, the iOS module builds the iOS SDK from a Swift package inside the library ([kn-core build file](https://github.com/RevenueCat/purchases-kmp/blob/3.10.1/kn-core/build.gradle.kts)), and the RevenueDot fork points that source at RevenueDot's iOS SDK.
+
+The one iOS setting you may need is a static framework. RevenueCat's install guide says some projects only compile when `isStatic` is `true` for the iOS targets ([install guide](https://www.revenuecat.com/docs/getting-started/installation/kotlin-multiplatform)):
+
+```kotlin
+kotlin {
+    listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "ComposeApp"
+            isStatic = true
+        }
+    }
+}
+```
+
+## Step 5: Configure the SDK in common code with platform keys
+
+Each store app in RevenueDot has its own key: `appl_` for iOS and `goog_` for Android. Kotlin's `expect` and `actual` declarations fit this well. You declare a value in common code, and each platform source set supplies its own ([Kotlin docs](https://kotlinlang.org/docs/multiplatform/multiplatform-expect-actual.html)).
+
+```kotlin
+// commonMain
+expect val revenueDotApiKey: String
+
+// androidMain
+actual val revenueDotApiKey: String = "goog_YourKey"
+
+// iosMain
+actual val revenueDotApiKey: String = "appl_YourKey"
+```
+
+Then configure once, in common code:
+
+```kotlin
+// commonMain
+import com.revenuecat.purchases.kmp.Purchases
+import com.revenuecat.purchases.kmp.PurchasesConfiguration
+
+fun initPurchases() {
+    if (Purchases.isConfigured) return
+    Purchases.configure(PurchasesConfiguration(revenueDotApiKey))
+}
+```
+
+Call `initPurchases()` from `Application.onCreate` on Android and from `MainViewController()` in `iosMain` before `ComposeUIViewController { App() }`. On RevenueDot Cloud there is nothing else to set. If your app has sign-in, pass your own user ID with `PurchasesConfiguration(revenueDotApiKey) { appUserId = userId }` or call `awaitLogIn` later, so purchases follow the customer to a new phone.
+
+## Step 6: Fetch offerings and show the store's prices
+
+Load the current offering and read each package's product. `price.formatted` is the price string in the customer's own currency, straight from the store, so never type prices into your UI.
+
+```kotlin
+import com.revenuecat.purchases.kmp.ktx.awaitOfferings
+import com.revenuecat.purchases.kmp.models.Package
+import com.revenuecat.purchases.kmp.models.PackageType
+
+suspend fun loadPackages(): List<Package> =
+    Purchases.sharedInstance.awaitOfferings().current?.availablePackages.orEmpty()
+
+fun label(pkg: Package): String {
+    val product = pkg.storeProduct
+    // pricePerMonth is null for one-time products and may be an approximation
+    val perMonth = product.pricePerMonth?.formatted
+    return if (perMonth != null && pkg.packageType == PackageType.ANNUAL) {
+        "${product.title}: ${product.price.formatted} a year ($perMonth a month)"
+    } else {
+        "${product.title}: ${product.price.formatted}"
+    }
+}
+```
+
+On Google Play, every base plan of one subscription shares the same title, so use the package type or your own text to name the plan ([`StoreProduct` source](https://github.com/RevenueCat/purchases-kmp/blob/3.10.1/models/src/commonMain/kotlin/com/revenuecat/purchases/kmp/models/StoreProduct.kt)). If the list comes back empty, see [why in-app products are not loading](https://raw.githubusercontent.com/revenuedot/docs/main/blog/in-app-products-not-loading.md).
+
+## Step 7: Make the purchase
+
+`awaitPurchase` opens Apple's or Google's purchase sheet and returns the updated customer info when the backend has recorded the purchase. It throws `PurchasesTransactionException` on failure, and its `userCancelled` property tells you whether the customer just closed the sheet.
+
+```kotlin
+import com.revenuecat.purchases.kmp.ktx.awaitPurchase
+import com.revenuecat.purchases.kmp.models.PurchasesTransactionException
+
+suspend fun buy(pkg: Package): Boolean {
+    return try {
+        val result = Purchases.sharedInstance.awaitPurchase(pkg)
+        result.customerInfo.entitlements.active.containsKey("pro")
+    } catch (e: PurchasesTransactionException) {
+        if (!e.userCancelled) println("Purchase failed: ${e.message}")
+        false
+    }
+}
+```
+
+The SDK finishes the transaction for you. On Google Play that matters, because Google refunds a purchase that is not acknowledged within three days ([Android docs](https://developer.android.com/google/play/billing/integrate)). RevenueDot acknowledges the purchase on the server after it checks it with Google.
+
+## Step 8: Check the entitlement
+
+Check the entitlement, not the product. That way a monthly plan, a yearly plan and a lifetime purchase all give the same features.
+
+```kotlin
+import com.revenuecat.purchases.kmp.ktx.awaitCustomerInfo
+
+suspend fun isPro(): Boolean =
+    Purchases.sharedInstance.awaitCustomerInfo().entitlements.active.containsKey("pro")
+```
+
+The SDK caches customer info, so you can call this often. To react when a renewal or refund changes access while the app is open, set `Purchases.sharedInstance.delegate` to an object that implements `PurchasesDelegate.onCustomerInfoUpdated` ([source](https://github.com/RevenueCat/purchases-kmp/blob/3.10.1/core/src/commonMain/kotlin/com/revenuecat/purchases/kmp/PurchasesDelegate.kt)).
+
+## Step 9: Restore purchases
+
+Apple expects a way for current subscribers to restore their purchases ([Apple](https://developer.apple.com/app-store/subscriptions/)). One call covers both stores:
+
+```kotlin
+import com.revenuecat.purchases.kmp.ktx.awaitRestore
+
+suspend fun restore(): Boolean =
+    Purchases.sharedInstance.awaitRestore().entitlements.active.containsKey("pro")
+```
+
+[Restore purchases on iOS and Android](https://raw.githubusercontent.com/revenuedot/docs/main/blog/restore-purchases-ios-android.md) explains when to show the button and what happens when two accounts restore the same purchase.
+
+## Step 10: Build a paywall in Compose Multiplatform
+
+You can write the paywall yourself in shared Compose code. This screen loads the packages, shows one button per plan, buys, restores and reacts to the `pro` entitlement:
+
+```kotlin
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.revenuecat.purchases.kmp.models.PurchasesException
+import kotlinx.coroutines.launch
+
+@Composable
+fun PaywallScreen(onPro: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var packages by remember { mutableStateOf<List<Package>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        try {
+            if (isPro()) onPro() else packages = loadPackages()
+        } catch (e: PurchasesException) {
+            error = e.message
+        }
+    }
+
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Go Pro", style = MaterialTheme.typography.headlineMedium)
+        packages.forEach { pkg ->
+            Button(onClick = { scope.launch { if (buy(pkg)) onPro() } }) { Text(label(pkg)) }
+        }
+        TextButton(onClick = {
+            scope.launch {
+                try { if (restore()) onPro() } catch (e: PurchasesException) { error = e.message }
+            }
+        }) { Text("Restore purchases") }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        // Add links to your Terms of Use and Privacy Policy here.
+    }
+}
+```
+
+Or show a paywall that you design on the server. `purchases-kmp-ui` has a full-screen `Paywall` composable that takes `PaywallOptions` with a `dismissRequest`, and a `PaywallListener` reports purchases and restores ([source](https://github.com/RevenueCat/purchases-kmp/blob/3.10.1/revenuecatui/src/commonMain/kotlin/com/revenuecat/purchases/kmp/ui/revenuecatui/PaywallOptions.kt)):
+
+```kotlin
+import com.revenuecat.purchases.kmp.ui.revenuecatui.Paywall
+import com.revenuecat.purchases.kmp.ui.revenuecatui.PaywallOptions
+
+@Composable
+fun RemotePaywall(onClose: () -> Unit) {
+    val options = remember { PaywallOptions(dismissRequest = onClose) }
+    Paywall(options)
+}
+```
+
+RevenueDot's [paywalls guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/paywalls.md) explains the editor and templates. Whichever you pick, the screen needs the billed price, the plan length, any trial terms and a restore button to pass App Review. Our [SwiftUI paywall post](https://raw.githubusercontent.com/revenuedot/docs/main/blog/swiftui-paywall.md) lists what Apple checks.
+
+## Which option fits a KMP app
+
+| | `purchases-kmp` SDK | `kmp-iap` library | Your own `expect`/`actual` code |
+|---|---|---|---|
+| What it is | Kotlin SDK over native SDKs, with a backend | Kotlin library over StoreKit 2 and Play Billing | Your Kotlin interface, your Swift and Android code |
+| Server checks of purchases | Done by the backend | You build or buy them | You build them |
+| Entitlements across iOS and Android | Yes | You track them | You track them |
+| Ready-made paywall | `Paywall` composable | No | No |
+| Renewals, refunds and webhooks | Handled by the backend | Your server, from store notifications | Your server, from store notifications |
+| Code you maintain | Least | Medium | Most |
+
+**The `purchases-kmp` SDK.** RevenueCat's SDK began as KobanKat, an independent project, and is MIT-licensed ([README](https://github.com/RevenueCat/purchases-kmp/blob/main/README.md)). Upstream is at version 4.7.0 ([changelog](https://github.com/RevenueCat/purchases-kmp/blob/main/CHANGELOG.md)), while RevenueDot's fork is at 3.10.1, so a few newer upstream features are not in the fork yet. The SDK needs a backend that speaks its API: RevenueCat, or RevenueDot.
+
+**The `kmp-iap` library.** `kmp-iap` is an open-source KMP library that follows the OpenIAP specification and now lives in the OpenIAP monorepo, with the Maven coordinates `io.github.hyochan:kmp-iap` ([GitHub](https://github.com/hyodotdev/openiap/tree/main/libraries/kmp-iap)). Its README lists StoreKit 2 for Apple and Play Billing 9.1.0 for Google, and its examples finish a transaction after you check it on your server. It suits teams that already run a purchase server. Adapty also publishes a KMP SDK for its own backend ([GitHub](https://github.com/adaptyteam/AdaptySDK-KMP)).
+
+**Your own `expect` and `actual` code.** You declare an interface such as `expect class Store` in common code, write the Android side against Google Play Billing, and write the iOS side in Kotlin against StoreKit or in Swift behind a small bridge. Apple describes its In-App Purchase API as a Swift-based interface that uses Swift concurrency, so the iOS side usually needs a Swift bridge ([Apple](https://developer.apple.com/documentation/storekit/in-app-purchase)). On Android, Google released Billing Library 9.0.0 in May 2026 and 9.2.1 in December 2026, and you have to keep up ([release notes](https://developer.android.com/google/play/billing/release-notes)). After that you still need receipt checks on a server, renewal and refund tracking, and one customer record across both stores. Our post on [server-side receipt validation](https://raw.githubusercontent.com/revenuedot/docs/main/blog/server-side-receipt-validation.md) shows the size of that job.
+
+## Test before you ship
+
+1. **Test Store first.** Create a Test Store app in RevenueDot, give its product a Test Store price, and pass its `test_` key on a debug build. A Test Store dialog replaces the store sheet. Native SDKs accept `test_` keys only in debug builds ([Test Store guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/test-store.md)).
+2. **App Store sandbox.** Create a sandbox tester in App Store Connect, sign in on the device, and buy. Sandbox renewals take minutes.
+3. **Google Play license testers.** Add testers in Play Console, upload the app to an internal test track, and install from that track.
+4. **Check the server.** After each purchase, open the customer in the dashboard and look for the active `pro` entitlement and the `INITIAL_PURCHASE` event.
+
+Our [sandbox testing guide](https://raw.githubusercontent.com/revenuedot/docs/main/blog/sandbox-testing-in-app-purchases.md) covers each store step by step, and the [sandbox testing docs](https://raw.githubusercontent.com/revenuedot/docs/main/docs/guides/sandbox-testing.md) cover the dashboard side.
+
+## Common errors and fixes
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| iOS build fails on missing `RevenueCat` or `PurchasesHybridCommon` symbols | An old pod or Swift package is still in the Xcode project or in a `cocoapods` block | Remove it, as the 3.0.0 migration guide says |
+| iOS framework fails to compile or link | Some projects need a static framework | Set `isStatic = true` (Step 4) |
+| Compiler reports an `ExperimentalForeignApi` opt-in error in `iosMain` | The opt-in is missing | Add the `optIn` block from Step 3 |
+| Offerings are empty | Product IDs differ, the offering is not current, or the store product is not ready | Match the IDs, make the offering current, and read [products not loading](https://raw.githubusercontent.com/revenuedot/docs/main/blog/in-app-products-not-loading.md) |
+| Android purchase is cancelled after a bank check | The Activity uses `singleTask` or `singleInstance` | Use `standard` or `singleTop` |
+| `test_` key fails in a release build | Test Store keys work only in debug builds | Ship with the `appl_` and `goog_` keys |
+
+## Do it with RevenueDot
+
+RevenueDot is an open-source backend for in-app purchases and subscriptions. The code in Steps 5 to 10 runs as written with the RevenueDot SDK for Kotlin Multiplatform.
+
+1. [Create an account](https://app.revenuedot.app/signup) on RevenueDot Cloud.
+2. Add your App Store and Google Play apps with their credentials.
+3. Create the products, the `pro` entitlement and the `default` offering.
+4. Add `app.revenuedot.purchases:purchases-kmp-core:3.10.1` to `commonMain` and call `Purchases.configure` with your `appl_` and `goog_` keys.
+5. Add a webhook under **Integrations, Webhooks** so your own server hears about purchases.
+
+To be clear about where the KMP SDK stands: version 3.10.1 is on Maven Central, and its published files were checked after the release. Its iOS library carries `api.revenuedot.app` and RevenueDot's signing key, and its Android variant depends on RevenueDot's Android SDK 10.22.1. Real sandbox purchases have run end to end against RevenueDot Cloud on a physical iPhone and a physical Pixel, but not yet from a Kotlin Multiplatform app. Run your own sandbox purchase on both stores before you ship.
+
+**Switching from RevenueCat? Keep your SDK and change one line.** An app that ships RevenueCat's `purchases-kmp` sets `Purchases.proxyURL = "https://api.revenuedot.app"` in common code before `configure`, keeps the default verification mode, and calls `awaitSyncPurchases()` once after the update, as the [Kotlin Multiplatform SDK guide](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/kotlin-multiplatform.md) shows. The [importer](https://raw.githubusercontent.com/revenuedot/docs/main/docs/migrate/importer.md) brings over offerings and customers. RevenueCat is free under $2,500 of monthly tracked revenue and then charges 1% of all of it ([RevenueCat](https://www.revenuecat.com/pricing)). See the [comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat) and the [fee calculator](https://revenuedot.app/tools/revenuecat-fee-calculator). RevenueCat is the older product, with years of production use behind its KMP SDK.
+
+[Start for free on RevenueDot Cloud](https://app.revenuedot.app/signup). Building and testing are free, no card needed. Add a card when you go live; Pro costs $0 until your apps make $10,000 a month. See [pricing](https://revenuedot.app/pricing).
+
+## FAQ
+
+### Do I need CocoaPods or Swift Package Manager for purchases-kmp on iOS?
+
+No, not since version 3.0.0. The native iOS SDK is compiled into the Kotlin library, and the 3.0.0 migration guide tells you to remove the old `PurchasesHybridCommon` pod or package. You may need `isStatic = true` on the iOS framework.
+
+### Can I share the paywall UI between iOS and Android?
+
+Yes. A paywall written in Compose Multiplatform runs on both platforms, and `purchases-kmp-ui` adds a `Paywall` composable that draws a server-designed paywall on Android and iOS.
+
+### How do I use a different API key on iOS and Android in KMP?
+
+Declare `expect val revenueDotApiKey: String` in `commonMain` and give it an `actual` value in `androidMain` and `iosMain`. Then pass it to `PurchasesConfiguration` in common code.
+
+### Can I write KMP in-app purchases without a third-party SDK?
+
+Yes, with `expect` and `actual` code over StoreKit and Google Play Billing, or with the open-source `kmp-iap` library. You then need your own server to check purchases, track renewals and refunds, and keep one subscription status across both stores.
+
+### Does purchases-kmp work with a backend other than RevenueCat?
+
+Yes. RevenueDot's build of the SDK calls `https://api.revenuedot.app` by default and needs no RevenueCat account. RevenueCat's own build works with RevenueDot when you set `Purchases.proxyURL` before `configure`.
 
 **About RevenueDot.** RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions on the App Store, Google Play and the web. Start for free on [RevenueDot Cloud](https://app.revenuedot.app/signup): Pro costs $0 until your apps make $10,000 a month, then 0.5% of revenue above $10,000, never more than $999 a month. New apps install the [RevenueDot SDK](https://raw.githubusercontent.com/revenuedot/docs/main/docs/sdks/README.md) and pass their key. Apps that ship the RevenueCat SDK point its proxy URL at RevenueDot and keep their code, offerings and customers. Read the [quickstart](https://raw.githubusercontent.com/revenuedot/docs/main/docs/getting-started/quickstart.md) or the code on [GitHub](https://github.com/revenuedot/revenuedot).
 
