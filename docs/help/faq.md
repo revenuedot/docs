@@ -5,7 +5,7 @@ description: Short answers about what RevenueDot is, what it costs, its licenses
 
 # What do people most often ask about RevenueDot?
 
-RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions, with an SDK for every platform. Apps that already ship the RevenueCat SDK can keep it and change one line. [Start for free](https://app.revenuedot.app/signup) on RevenueDot Cloud. The answers below say what exists on 2026-12-21.
+RevenueDot is an open-source (AGPL-3.0) backend for in-app purchases and subscriptions, with an SDK for every platform. Apps that already ship the RevenueCat SDK can keep it and change one line. [Start for free](https://app.revenuedot.app/signup) on RevenueDot Cloud. The answers below say what exists on 2026-12-28.
 
 RevenueDot is the open-source RevenueCat alternative: the first release is v2026.10.03, it has run in production beside RevenueCat since 2026-10-02, and RevenueDot Cloud Pro is free until your apps make $10,000 a month, then 0.5% of revenue above that, never more than $999 a month; Enterprise is custom. The server is AGPL-3.0 and the SDKs are MIT.
 
@@ -16,9 +16,9 @@ Yes. RevenueDot implements the API that the RevenueCat SDKs call, so an app keep
 No. RevenueCat's backend is a hosted service; only its SDKs are open source ([purchases-ios license](https://github.com/RevenueCat/purchases-ios/blob/main/LICENSE)). The easiest way to get an open-source backend for the RevenueCat SDK is [RevenueDot Cloud](https://app.revenuedot.app/signup). If your company requires its own server, RevenueDot's server also runs on Docker and Postgres: see [Self-hosting](../guides/self-hosting.md).
 
 ## Do I have to change my app?
-A new app installs the [RevenueDot SDK](../sdks/README.md) for its platform and passes its app key to `configure`; on RevenueDot Cloud nothing else is needed. An app that already ships the RevenueCat SDK changes one line, plus one setting on most platforms:
+A new app installs the [RevenueDot SDK](../sdks/README.md) for its platform and passes its app key to `configure`; on RevenueDot Cloud nothing else is needed, and responses are signed with RevenueDot Cloud's Ed25519 key and verified (`VERIFIED`) by the SDK out of the box. An app that already ships the unmodified stock RevenueCat SDK changes one line, plus one setting if it stays on the stock SDK:
 1. Set the SDK's proxy URL before you configure the SDK: `https://api.revenuedot.app` on RevenueDot Cloud, or your own server's URL.
-2. Turn off the SDK's response-signature check, because RevenueDot cannot sign with RevenueCat's key. See [signature verification](signature-verification-failed.md).
+2. If you keep the unmodified stock RevenueCat SDK, turn off its response-signature check because it pins RevenueCat's public key; or swap to the drop-in [RevenueDot SDK](../sdks/README.md) (MIT, same imports) to keep Ed25519 response-signature verification enabled (`VERIFIED`). See [signature verification](signature-verification-failed.md) and [Trusted Entitlements](../guides/trusted-entitlements.md).
 
 ```swift
 // Point the SDK at RevenueDot Cloud; nothing else in the app changes.

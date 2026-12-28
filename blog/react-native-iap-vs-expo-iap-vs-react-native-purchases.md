@@ -10,7 +10,7 @@ image: /blog/assets/react-native-iap-vs-expo-iap-vs-react-native-purchases/cover
 
 Use `expo-iap` in an Expo app, or `react-native-iap` in a bare React Native app, when you will run your own server to verify purchases. Use `react-native-purchases` when you want a backend to verify purchases and track subscriptions for you. The first two come from the same OpenIAP project. `react-native-purchases` is RevenueCat's MIT-licensed SDK. It sends every purchase to a backend, which can be RevenueCat or an open-source server such as RevenueDot, and tells your app if the user is Pro on iOS and Android.
 
-This post compares the three packages with code, cost and fit. Every fact about the packages, Expo, Google and RevenueCat links its source and was checked in October 2026.
+This post compares the three packages with code, cost and fit. Every fact about the packages, Expo, Google and RevenueCat links its source and was checked in December 2026.
 
 ![Three columns: react-native-iap and expo-iap leave verification and renewals to your own server, while react-native-purchases sends purchases to a backend that handles them](assets/react-native-iap-vs-expo-iap-vs-react-native-purchases/cover.svg)
 
@@ -18,7 +18,7 @@ This post compares the three packages with code, cost and fit. Every fact about 
 
 - **`react-native-iap`** is version 16.7.2, MIT, built on Nitro Modules ([npm](https://www.npmjs.com/package/react-native-iap)). It targets bare React Native 0.79 or later, and its docs say Expo support ended in v15.0.0 ([OpenIAP](https://openiap.dev/docs/setup/react-native)).
 - **`expo-iap`** is version 5.8.2, MIT, an Expo Module from the same team ([npm](https://www.npmjs.com/package/expo-iap)). It is the one the OpenIAP docs tell Expo users to install.
-- **`react-native-purchases`** is version 10.11.0, MIT, published by RevenueCat ([npm](https://www.npmjs.com/package/react-native-purchases)). It needs a backend that speaks RevenueCat's API.
+- **`react-native-purchases`** is version 10.11.0, MIT, published by RevenueCat ([npm](https://www.npmjs.com/package/react-native-purchases)), with an MIT fork published by RevenueDot as [`@revenuedot/react-native-purchases`](https://www.npmjs.com/package/@revenuedot/react-native-purchases). It pairs with a subscription backend such as RevenueCat or open-source [RevenueDot](https://revenuedot.app/sdks/react-native).
 - **Pick an OpenIAP package** if you already run a backend or must not depend on any vendor.
 - **Pick `react-native-purchases`** if you want entitlements, webhooks and charts without writing store server code.
 - **Cost:** the OpenIAP packages cost your engineering time. `react-native-purchases` with RevenueCat is free up to $2,500 in monthly tracked revenue, then 1% ([RevenueCat](https://www.revenuecat.com/pricing/)). With RevenueDot Cloud Pro it costs $0 until your apps make $10,000 a month, then 0.5% of revenue above that, never more than $999 a month.
@@ -196,7 +196,7 @@ An app that already ships RevenueCat's package can keep it and add one `setProxy
 
 RevenueDot's build is version 10.10.2 on npm as `@revenuedot/react-native-purchases`. The npm alias keeps every `import ... from "react-native-purchases"` as it is, and the package calls RevenueDot by default ([React Native docs](../docs/sdks/react-native.md)). It has passed a Test Store purchase on the web, and native builds are not verified yet. [Why we forked the RevenueCat SDKs](why-we-forked-the-revenuecat-sdks.md) explains the reasons.
 
-The limits matter. A real App Store sandbox purchase has run end to end against RevenueDot (2026-10-02), but Google Play has not yet, so test each store in its [sandbox](sandbox-testing-in-app-purchases.md) before launch. The [RevenueCat comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat) lists the other differences.
+The limits matter. Real sandbox purchases have run end to end on physical devices for both the App Store (iPhone, 2026-10-02) and Google Play (Pixel 4a via Play internal testing, 2026-12-07), and real Stripe test-mode purchases ran on 2026-10-03; test each store in its [sandbox](sandbox-testing-in-app-purchases.md) before launch. The [RevenueCat comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat) lists the other differences.
 
 [Start for free on RevenueDot Cloud](https://app.revenuedot.app/signup). Pro costs $0 until your apps make $10,000 a month.
 

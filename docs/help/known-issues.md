@@ -1,11 +1,11 @@
 ---
 title: What are the known issues and gaps in RevenueDot?
-description: "Known issues as of 2026-12-14: what does not work yet, and the workaround for each."
+description: "Known issues as of 2026-12-28: what does not work yet, and the workaround for each."
 ---
 
 # What are the known issues and gaps in RevenueDot?
 
-The list below is complete as of **2026-12-14**. Real sandbox purchases have run end to end on physical devices for both the App Store (iPhone, 2026-10-02) and Google Play (Pixel 4a via Play internal testing, 2026-12-07), real Stripe test-mode purchases ran on 2026-10-03, and a production app has run RevenueDot beside RevenueCat since 2026-10-02. Each item has a workaround where one exists.
+The list below is complete as of **2026-12-28**. Real sandbox purchases have run end to end on physical devices for both the App Store (iPhone, 2026-10-02) and Google Play (Pixel 4a via Play internal testing, 2026-12-07), real Stripe test-mode purchases ran on 2026-10-03, and a production app has run RevenueDot beside RevenueCat since 2026-10-02. Each item has a workaround where one exists.
 
 ## Stores and purchases
 1. **Amazon, Paddle, Roku and Galaxy Store purchases are untested against the real stores.** Their code passes tests against copies of each store's API; the App Store (2026-10-02), Google Play (2026-12-07) and Stripe (2026-10-03) have all completed real end-to-end purchases.
@@ -28,8 +28,8 @@ The list below is complete as of **2026-12-14**. Real sandbox purchases have run
    - Workaround: configure purchases-js with `flags: { collectAnalyticsEvents: false }`.
 9. **Flutter web ignores the proxy URL with the stock SDK.** Flutter on iOS and Android works.
     - Workaround: the RevenueDot Flutter fork fixes it; use it as a git dependency on [revenuedot/purchases-flutter](https://github.com/revenuedot/purchases-flutter).
-10. **The stock SDK reports signature verification FAILED.** RevenueDot cannot sign with RevenueCat's key.
-    - Workaround: turn verification off, never use ENFORCED. See [signature verification](signature-verification-failed.md).
+10. **The unmodified stock RevenueCat SDK reports signature verification FAILED in proxy mode.** The stock SDK pins RevenueCat's public key, whereas RevenueDot Cloud signs every response with its own Ed25519 key (`/.well-known/revenuedot-signing-key`).
+    - Workaround: use the published drop-in [RevenueDot SDK](../sdks/README.md) (MIT, same imports) to keep Ed25519 response-signature verification enabled (`VERIFIED`), or turn verification off (never use `ENFORCED`) while staying on the stock RevenueCat SDK. See [signature verification](signature-verification-failed.md) and [Trusted Entitlements](../guides/trusted-entitlements.md).
 11. **Resolved on 2026-10-02: the RevenueDot SDKs are published.** Every platform's RevenueDot SDK is on its registry (CocoaPods, Swift Package Manager, Maven Central, npm, OpenUPM, and git tags for Flutter), and its default host, `https://api.revenuedot.app`, is RevenueDot Cloud.
     - Install lines and versions: [SDK guides](../sdks/README.md).
 
