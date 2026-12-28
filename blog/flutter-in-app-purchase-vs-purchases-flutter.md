@@ -193,7 +193,7 @@ An app that already ships RevenueCat's package can keep it on iOS and Android an
 - [Webhooks](https://revenuedot.app/features/webhooks), [charts](https://revenuedot.app/charts/mrr), [paywalls](https://revenuedot.app/features/paywalls) and [experiments](https://revenuedot.app/features/experiments).
 - The [Flutter SDK page](https://revenuedot.app/sdks/flutter) and the [Flutter docs](../docs/sdks/flutter.md) with every setup detail.
 
-The limits matter. RevenueDot's build installs from git because the pub.dev name belongs to RevenueCat. Flutter web works only with RevenueDot's build, because the web plugin in RevenueCat's package ignores `setProxyURL` ([Flutter docs](../docs/sdks/flutter.md)). A real App Store sandbox purchase has run end to end against RevenueDot (2026-10-02), but Google Play has not yet, so test each store in its sandbox before launch. The [RevenueCat comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat) lists the other differences.
+The limits matter. RevenueDot's build installs from git because the pub.dev name belongs to RevenueCat. Flutter web works only with RevenueDot's build, because the web plugin in RevenueCat's package ignores `setProxyURL` ([Flutter docs](../docs/sdks/flutter.md)). Real sandbox purchases have run end to end on physical devices for both the App Store (iPhone, 2026-10-02) and Google Play (Pixel 4a via Play internal testing, 2026-12-07), and real Stripe test-mode purchases ran on 2026-10-03; test each store in its sandbox before launch. The [RevenueCat comparison](https://revenuedot.app/compare/revenuedot-vs-revenuecat) lists the other differences.
 
 [Start for free on RevenueDot Cloud](https://app.revenuedot.app/signup). Pro costs $0 until your apps make $10,000 a month.
 
